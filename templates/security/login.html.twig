@@ -1,0 +1,55 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <div class="flex items-center justify-center min-h-[70vh]">
+        <form method="post" class="card w-full max-w-md shadow-2xl border border-slate-800">
+            <h1 class="text-3xl font-black mb-2 text-center text-white tracking-tighter">Вхід у GameMate</h1>
+            <p class="text-slate-500 text-center mb-8 text-sm uppercase font-bold tracking-widest">Вітаємо знову!</p>
+
+            {% if error %}
+                <div class="bg-red-500/10 border border-red-500/50 text-red-400 p-4 rounded-xl mb-6 text-sm flex items-start gap-3 shadow-lg shadow-red-500/5">
+                    <span class="text-lg">🚫</span>
+                    <div>
+                        <p class="font-bold">Помилка доступу</p>
+                        <p class="opacity-80">
+                            {# 🔥 ВИПРАВЛЕНО: Розрізняємо помилку невірних даних та повідомлення від UserChecker (бан) #}
+                            {% if error.messageKey == 'Invalid credentials.' %}
+                                Невірний email або пароль
+                            {% else %}
+                                {{ error.messageKey|trans(error.messageData, 'security') }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Електронна пошта</label>
+                    <input type="email" name="_username" value="{{ last_username }}"
+                           class="w-full bg-slate-800/50 border border-slate-700 p-4 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white transition-all"
+                           placeholder="your@email.com"
+                           required autofocus>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Пароль</label>
+                    <input type="password" name="_password"
+                           class="w-full bg-slate-800/50 border border-slate-700 p-4 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white transition-all"
+                           placeholder="••••••••"
+                           required>
+                </div>
+            </div>
+
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+            <button type="submit" class="btn-primary w-full py-4 mt-8 font-black rounded-xl shadow-lg shadow-indigo-500/20 uppercase text-xs tracking-[0.2em] transition-all active:scale-95">
+                Увійти в систему
+            </button>
+
+            <p class="mt-6 text-center text-slate-500 text-sm">
+                Ще немає аккаунту? <a href="{{ path('app_register') }}" class="text-indigo-400 font-bold hover:underline">Створити зараз</a>
+            </p>
+        </form>
+    </div>
+{% endblock %}

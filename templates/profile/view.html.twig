@@ -1,0 +1,204 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}
+    {{ isOwner ? 'Мій профіль' : 'Профіль ' ~ (profile.nickname|default(user.username)) }} - GameMate
+{% endblock %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto" x-data="{ editing: false }">
+
+        <!-- HEADER -->
+        <div class="mb-8 flex justify-between items-end">
+            <div>
+                <h1 class="text-4xl font-black text-white tracking-tight">
+                    {{ profile.nickname|default(user.username) }}
+                </h1>
+                <div class="flex items-center gap-3 mt-2">
+                <span class="bg-indigo-500/10 text-indigo-400 text-[10px] px-2 py-1 rounded border border-indigo-500/20 font-black uppercase tracking-widest">
+                    {{ profile.skillLevel|default('ГРАВЕЦЬ') }}
+                </span>
+                    <span class="text-yellow-400 font-bold text-sm">⭐ {{ user.rating|round(1)|number_format(1) }}</span>
+                </div>
+            </div>
+
+            {% if isOwner %}
+                <button @click="editing = !editing"
+                        class="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all border border-slate-700 shadow-lg">
+                    <span x-text="editing ? '❌ Скасувати' : '⚙️ Редагувати профіль'"></span>
+                </button>
+            {% endif %}
+        </div>
+
+        {% for msg in app.flashes('success') %}
+            <div class="bg-green-500/10 border border-green-500/50 text-green-400 p-4 rounded-xl mb-6 flex items-center shadow-lg">
+                <span class="mr-2">✅</span> {{ msg }}
+            </div>
+        {% endfor %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- MAIN COLUMN -->
+            <div class="lg:col-span-2 space-y-8">
+
+                <div class="card border border-slate-800 bg-slate-900/50 shadow-xl overflow-hidden p-0">
+                    <div class="h-24 bg-gradient-to-r from-indigo-600 to-purple-600 opacity-20"></div>
+
+                    <div class="p-8 -mt-12">
+                        <div x-show="!editing" class="space-y-6">
+                            <div class="flex items-start gap-6">
+                                <div class="w-20 h-20 bg-slate-800 rounded-2xl flex items-center justify-center text-3xl font-bold border-4 border-slate-900 shadow-2xl">
+                                    {{ (profile.nickname|default(user.username))|slice(0, 1)|upper }}
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Про мене</p>
+                                    <p class="text-slate-300 italic leading-relaxed">
+                                        {{ profile.bio|default('Користувач ще не додав біографію...') }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="pt-6 border-t border-slate-800">
+                                <p class="text-[10px] uppercase font-black text-slate-500 mb-3 tracking-widest text-white">Улюблені ігри</p>
+                                <div class="flex flex-wrap gap-2">
+                                    {% for game in profile.favoriteGames|default([]) %}
+                                        <span class="bg-slate-800 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700">
+                                        🎮 {{ game.title }}
+                                    </span>
+                                    {% else %}
+                                        <p class="text-slate-600 text-xs italic">Список порожній</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if isOwner %}
+                            <div x-show="editing" x-cloak>
+                                <form method="post" class="space-y-5">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Нікнейм</label>
+                                            <input name="nickname" value="{{ profile.nickname|default('') }}"
+                                                   class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm" required>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Рівень гри</label>
+                                            <select name="skillLevel" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm cursor-pointer">
+                                                <option value="Beginner" {{ profile and profile.skillLevel == 'Beginner' ? 'selected' }}>Beginner</option>
+                                                <option value="Intermediate" {{ profile and profile.skillLevel == 'Intermediate' ? 'selected' }}>Intermediate</option>
+                                                <option value="Pro" {{ profile and profile.skillLevel == 'Pro' ? 'selected' }}>Pro</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Каталог ігор</label>
+                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-3 bg-slate-900/50 rounded-xl border border-slate-800 custom-scrollbar">
+                                            {% for game in allGames %}
+                                                <label class="flex items-center p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700 border border-slate-700 transition-colors">
+                                                    <input type="checkbox" name="favoriteGames[]" value="{{ game.id }}"
+                                                           class="w-3 h-3 rounded text-indigo-600 focus:ring-indigo-500 mr-2"
+                                                           {% if profile and profile.favoriteGames.contains(game) %}checked{% endif %}>
+                                                    <span class="text-[10px] text-slate-300 font-bold uppercase">{{ game.title }}</span>
+                                                </label>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Біографія</label>
+                                        <textarea name="bio" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl h-24 focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm">{{ profile.bio|default('') }}</textarea>
+                                    </div>
+
+                                    <button type="submit" class="btn-primary w-full py-4 font-bold rounded-xl shadow-lg shadow-indigo-500/20 uppercase text-xs tracking-widest">
+                                        💾 Зберегти зміни
+                                    </button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <span>💬</span> Відгуки спільноти
+                    </h3>
+
+                    <div class="grid grid-cols-1 gap-4">
+                        {% for review in reviews %}
+                            {# 🔥 Додаткова перевірка в шаблоні для повної впевненості #}
+                            {% if review.status != 'rejected' %}
+                                <div class="card border {{ review.status == 'pending' ? 'border-amber-500/30 bg-amber-500/5' : 'border-slate-800' }} bg-slate-900/30 p-5 rounded-2xl group transition-all">
+                                    <div class="flex justify-between items-start mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-black text-indigo-400 uppercase tracking-widest">{{ review.author.profile.nickname|default(review.author.username) }}</span>
+                                            <div class="flex text-[10px] text-yellow-500">
+                                                {% for i in 1..5 %}<span>{{ i <= review.score ? '★' : '☆' }}</span>{% endfor %}
+                                            </div>
+                                        </div>
+                                        {% if review.status == 'pending' %}
+                                            <span class="text-[8px] bg-amber-500/20 text-amber-500 px-2 py-0.5 rounded font-black uppercase tracking-tighter">На модерації</span>
+                                        {% endif %}
+                                    </div>
+                                    <p class="text-sm text-slate-400 italic">"{{ review.text }}"</p>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="p-12 text-center border-2 border-dashed border-slate-800 rounded-3xl opacity-40">
+                                <p class="text-slate-500 text-sm">Тут поки що порожньо...</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- SIDEBAR -->
+            <div class="space-y-6">
+                {% if not isOwner %}
+                    <div class="card border border-indigo-500/20 bg-indigo-500/5 shadow-xl sticky top-24">
+                        <h3 class="font-bold text-white mb-4">Оцінити гравця</h3>
+                        <form action="{{ path('user_review_add', {id: user.id}) }}" method="post" class="space-y-4">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase mb-2">Твоя оцінка</label>
+                                <select name="score" class="w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-white outline-none">
+                                    <option value="5">⭐⭐⭐⭐⭐ 5/5</option>
+                                    <option value="4">⭐⭐⭐⭐ 4/5</option>
+                                    <option value="3">⭐⭐⭐ 3/5</option>
+                                    <option value="2">⭐⭐ 2/5</option>
+                                    <option value="1">⭐ 1/5</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase mb-2">Коментар</label>
+                                <textarea name="text" required class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl h-24 text-sm text-white outline-none" placeholder="Напишіть вашу думку про гравця..."></textarea>
+                            </div>
+                            <button type="submit" class="btn-primary w-full py-3 rounded-xl font-bold uppercase text-[10px] tracking-widest">
+                                Надіслати відгук
+                            </button>
+                        </form>
+                    </div>
+                {% else %}
+                    <div class="card border border-slate-800 bg-slate-900/30 sticky top-24">
+                        <h3 class="font-bold text-white mb-4">Ваша статистика</h3>
+                        <div class="space-y-4 text-sm">
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-500">Рейтинг</span>
+                                <span class="text-yellow-400 font-bold">⭐ {{ user.rating|number_format(1) }}</span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-500">Відгуків</span>
+                                <span class="text-white font-bold">{{ reviews|length }}</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Керування користувачами{% endblock %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-white">👤 Користувачі</h1>
+                <p class="text-slate-400 text-sm mt-1">Керування акаунтами, ролями та блокуваннями</p>
+            </div>
+            <div class="flex gap-4">
+                {# 🔥 Кнопка переходу на ігри #}
+                <a href="{{ path('admin_game_index') }}" class="px-4 py-2 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 hover:bg-indigo-500/20 text-sm font-bold flex items-center gap-2 transition-all">
+                    🎮 Керування іграми
+                </a>
+
+                <a href="{{ path('admin_dashboard') }}" class="text-slate-400 hover:text-white text-sm font-bold flex items-center gap-2">
+                    <span>←</span> До статистики
+                </a>
+            </div>
+        </div>
+
+        <div class="card border border-slate-800 bg-slate-900/50 p-0 overflow-hidden shadow-2xl">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                <tr class="bg-slate-800/50 text-slate-500 text-[10px] uppercase font-black tracking-widest border-b border-slate-800">
+                    <th class="px-6 py-4">Username</th>
+                    <th class="px-6 py-4">Email</th>
+                    <th class="px-6 py-4">Ролі</th>
+                    <th class="px-6 py-4">Статус</th>
+                    <th class="px-6 py-4 text-center">Дії</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                {% for user in users %}
+                    <tr class="hover:bg-slate-800/10 transition-colors">
+                        <td class="px-6 py-4 font-bold text-white">{{ user.username }}</td>
+                        <td class="px-6 py-4 text-sm text-slate-400 font-mono">{{ user.email }}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex flex-wrap gap-1">
+                                {% for role in user.roles %}
+                                    <span class="text-[8px] px-1.5 py-0.5 bg-slate-800 rounded text-slate-400 border border-slate-700 uppercase font-bold">
+                                    {{ role|replace({'ROLE_': ''}) }}
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            {# 🔥 Перевіряємо через isBlocked або .blocked (Symfony знайде метод isBlocked) #}
+                            {% if user.isBlocked %}
+                                <span class="text-[10px] font-bold text-red-500 uppercase flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> БАН
+                            </span>
+                            {% else %}
+                                <span class="text-[10px] font-bold text-green-500 uppercase flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span> OK
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex justify-center gap-4">
+                                <a href="{{ path('admin_user_edit', {id: user.id}) }}" class="text-indigo-400 hover:text-indigo-300 transition-all">⚙️</a>
+                                <form method="post" action="{{ path('admin_user_delete', {id: user.id}) }}" onsubmit="return confirm('Видалити користувача назавжди?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_user' ~ user.id) }}">
+                                    <button class="text-slate-600 hover:text-red-500 transition-all">🗑️</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

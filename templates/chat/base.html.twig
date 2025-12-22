@@ -1,0 +1,135 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Кімната {{ room.roomCode }}{% endblock %}
+
+{% block body %}
+    <div class="max-w-5xl mx-auto flex flex-col h-[85vh] gap-4">
+        <!-- Шапка кімнати -->
+        <div class="card bg-slate-900/80 border border-slate-800 p-4 flex flex-col md:flex-row justify-between items-center shadow-xl">
+            <div class="flex items-center gap-4">
+                <div class="bg-indigo-600 p-3 rounded-xl shadow-lg shadow-indigo-500/20">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white">{{ room.game.title }}</h1>
+                    <p class="text-[10px] text-slate-500 font-black uppercase tracking-widest">Кімната #{{ room.roomCode }}</p>
+                </div>
+            </div>
+            <a href="{{ path('room_leave', {id: room.id}) }}" class="px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg text-xs font-bold transition-all border border-red-500/20">
+                Залишити гру
+            </a>
+        </div>
+
+        <div class="flex flex-1 gap-4 overflow-hidden">
+            <!-- Область повідомлень -->
+            <div class="flex-1 flex flex-col min-w-0">
+                <div id="messages" class="flex-1 overflow-y-auto space-y-4 p-4 bg-slate-900/30 rounded-3xl border border-slate-800 custom-scrollbar">
+                    <!-- Повідомлення завантажуються тут -->
+                </div>
+
+                <form id="chat-form" class="mt-4 flex gap-2">
+                    <input id="msg-input"
+                           class="flex-1 bg-slate-800/50 border border-slate-700 p-4 rounded-2xl outline-none text-white focus:ring-2 focus:ring-indigo-500 transition-all placeholder:text-slate-600"
+                           placeholder="Напишіть щось..." required autocomplete="off">
+                    <button type="submit" class="btn-primary px-8 rounded-2xl font-bold shadow-lg">
+                        🚀
+                    </button>
+                </form>
+            </div>
+
+            <!-- Бокова панель учасників -->
+            <div class="hidden lg:flex flex-col w-72 bg-slate-900/50 rounded-3xl border border-slate-800 p-6 overflow-hidden">
+                <h3 class="text-[10px] font-black text-slate-500 uppercase mb-6 tracking-[0.2em] flex justify-between items-center">
+                    Учасники <span id="p-count" class="bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded text-[8px]">0</span>
+                </h3>
+                <div id="participants-list" class="space-y-3 overflow-y-auto custom-scrollbar pr-2">
+                    <!-- Список учасників завантажується тут -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const roomId = {{ room.id }};
+        const box = document.getElementById('messages');
+        const participantsList = document.getElementById('participants-list');
+        const pCountLabel = document.getElementById('p-count');
+
+        async function update() {
+            try {
+                const res = await fetch(`/rooms/${roomId}/messages`);
+                const data = await res.json();
+
+                if (data.status === 'closed') {
+                    window.location.href = "{{ path('room_list') }}";
+                    return;
+                }
+
+                pCountLabel.innerText = data.participantsCount;
+
+                // Оновлення списку учасників
+                participantsList.innerHTML = '';
+                data.participants.forEach(p => {
+                    {# 🔥 ВИПРАВЛЕНО: Маршрут змінено з /user/ на /profile/ #}
+                    participantsList.innerHTML += `
+                    <a href="/profile/${p.id}" class="flex items-center gap-3 p-3 rounded-xl bg-slate-800/40 hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-all group">
+                        <div class="w-8 h-8 bg-indigo-600/20 rounded-lg flex items-center justify-center text-[10px] font-bold text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                            ${p.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span class="text-sm font-bold text-slate-300 group-hover:text-white transition-colors">${p.name}</span>
+                    </a>`;
+                });
+
+                // Оновлення повідомлень
+                const isAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 100;
+                box.innerHTML = '';
+                data.messages.forEach(m => {
+                    const isMe = m.authorId == {{ app.user.id }};
+                    {# 🔥 ВИПРАВЛЕНО: Маршрут змінено з /user/ на /profile/ #}
+                    box.innerHTML += `
+                    <div class="flex ${isMe ? 'justify-end' : 'justify-start'} animate-fade-in">
+                        <div class="max-w-[85%] flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                            <div class="flex items-center gap-2 mb-1 px-1">
+                                <a href="/profile/${m.authorId}" class="text-[9px] font-black text-slate-500 uppercase hover:text-indigo-400 transition-colors">${m.author}</a>
+                                <span class="text-[8px] text-slate-600 font-mono">${m.createdAt}</span>
+                            </div>
+                            <div class="p-3.5 rounded-2xl text-sm ${isMe ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/10' : 'bg-slate-800 border border-slate-700 text-slate-200'}">
+                                ${m.text}
+                            </div>
+                        </div>
+                    </div>`;
+                });
+
+                if (isAtBottom) box.scrollTop = box.scrollHeight;
+            } catch (e) { console.error("Chat update error:", e); }
+        }
+
+        // Оновлення кожні 3 секунди
+        setInterval(update, 3000);
+        update();
+
+        document.getElementById('chat-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('msg-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            await fetch(`/rooms/${roomId}/chat`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest'},
+                body: new URLSearchParams({text})
+            });
+            update();
+        };
+    </script>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+    </style>
+{% endblock %}

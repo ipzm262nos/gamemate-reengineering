@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Каталог ігор - GameMate{% endblock %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-4xl font-black text-white tracking-tight">Каталог ігор</h1>
+                <p class="text-slate-400 mt-2">Досліджуйте ігри та знаходьте напарників для спільної гри</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ path('game_catalog') }}"
+                   class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all border
+               {{ not currentGenre ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-500' }}">
+                    Всі жанри
+                </a>
+                {% for genre in genres %}
+                    <a href="{{ path('game_catalog', {genre: genre.id}) }}"
+                       class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all border
+                   {{ currentGenre == genre.id ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-500' }}">
+                        {{ genre.title }}
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {% for game in games %}
+                <div class="card border border-slate-800 bg-slate-900/50 hover:border-indigo-500/50 transition-all group">
+                    <div class="h-40 bg-slate-800 rounded-xl mb-4 flex items-center justify-center overflow-hidden relative">
+                        <span class="text-4xl group-hover:scale-110 transition-transform duration-300">🎮</span>
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
+                            <a href="{{ path('room_create') }}" class="w-full py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold text-center">Створити кімнату</a>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-bold text-white mb-2">{{ game.title }}</h3>
+
+                    <div class="flex flex-wrap gap-1 mt-auto">
+                        {% for genre in game.genres %}
+                            <span class="text-[9px] uppercase font-black px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                            {{ genre.title }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-span-full py-20 text-center card bg-slate-900/20 border-dashed border-slate-800">
+                    <p class="text-slate-500 italic">Наразі ігор у цьому розділі немає.</p>
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <a href="{{ path('admin_game_new') }}" class="mt-4 inline-block text-indigo-400 font-bold hover:underline">Додати першу гру</a>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endblock %}

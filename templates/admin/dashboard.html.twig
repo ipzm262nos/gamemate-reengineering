@@ -1,0 +1,81 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Адмін-панель — Статистика{% endblock %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-4xl font-black text-white tracking-tight flex items-center gap-4">
+                    <span class="p-3 bg-indigo-600 rounded-2xl shadow-lg shadow-indigo-500/20">📈</span>
+                    Панель Аналітики
+                </h1>
+                <p class="text-slate-400 mt-2 italic">Аналіз активності користувачів та використання системи</p>
+            </div>
+            <div class="bg-indigo-600/10 px-4 py-2 rounded-xl border border-indigo-500/20">
+                <span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Роль: Адміністратор</span>
+            </div>
+        </div>
+
+        <!-- Основні метрики -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+            <div class="card bg-slate-900/40 border-slate-800 p-6">
+                <p class="text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Користувачі</p>
+                <p class="text-4xl font-black text-white">{{ stats.total_users }}</p>
+                <div class="mt-4 flex items-center justify-between">
+                    <span class="text-[10px] text-red-500 font-bold uppercase">{{ stats.blocked_users }} в бані</span>
+                    <a href="{{ path('admin_user_index') }}" class="text-[10px] text-indigo-400 hover:underline font-bold">СПИСОК</a>
+                </div>
+            </div>
+
+            <div class="card bg-slate-900/40 border-slate-800 p-6">
+                <p class="text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Кімнати Live</p>
+                <p class="text-4xl font-black text-green-400">{{ stats.active_rooms }}</p>
+                <p class="mt-4 text-[10px] text-slate-500 uppercase font-bold">Активні сесії</p>
+            </div>
+
+            <div class="card bg-slate-900/40 border-slate-800 p-6">
+                <p class="text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Каталог Ігор</p>
+                <p class="text-4xl font-black text-white">{{ stats.total_games }}</p>
+                <div class="mt-4">
+                    <a href="{{ path('admin_game_index') }}" class="text-[10px] text-indigo-400 hover:underline font-bold uppercase">УПРАВЛІННЯ</a>
+                </div>
+            </div>
+
+            <div class="card bg-slate-900/40 border-slate-800 p-6">
+                <p class="text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Черга модерації</p>
+                <p class="text-4xl font-black text-amber-500">{{ stats.pending_reviews }}</p>
+                <div class="mt-4">
+                    <a href="{{ path('moderation_reviews_index') }}" class="text-[10px] text-amber-400 hover:underline font-bold uppercase">ПЕРЕВІРИТИ</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Функціональні блоки -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="card action-card border-slate-700/50 p-8 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-2xl font-bold text-white mb-4">Керування користувачами та Ролями</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed mb-8">
+                        Призначення та зміна прав доступу, видалення акаунтів, а також інструменти блокування порушників.
+                    </p>
+                </div>
+                <a href="{{ path('admin_user_index') }}" class="btn-primary w-full text-center py-4 rounded-xl font-bold uppercase text-xs tracking-[0.2em] text-white">
+                    Перейти до менеджменту
+                </a>
+            </div>
+
+            <div class="card bg-indigo-600/5 border-indigo-500/20 p-8 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-2xl font-bold text-white mb-4">Керування каталогом ігор</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed mb-8">
+                        Додавання, редагування та видалення ігор у каталозі платформи. Контроль жанрів та популярних проектів.
+                    </p>
+                </div>
+                <a href="{{ path('admin_game_index') }}" class="btn-primary w-full text-center py-4 rounded-xl font-bold uppercase text-xs tracking-[0.2em] text-white">
+                    Редагувати каталог
+                </a>
+            </div>
+        </div>
+    </div>
+{% endblock %}

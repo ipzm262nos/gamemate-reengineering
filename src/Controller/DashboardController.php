@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+class DashboardController extends AbstractController
+{
+    #[Route('/', name: 'app_dashboard')]
+    public function index(): Response
+    {
+        $this->denyAccessUnlessGranted('ROLE_PLAYER');
+
+        return $this->render('base.html.twig');
+    }
+}
