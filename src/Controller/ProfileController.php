@@ -16,7 +16,6 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ProfileController extends AbstractController
 {
-
     #[Route('/profile/{id}', name: 'user_profile_view', defaults: ['id' => null])]
     public function profile(
         ?int $id,
@@ -44,23 +43,14 @@ class ProfileController extends AbstractController
         $profile = $user->getProfile();
         $allGames = $gameRepo->findAll();
 
-        if ($isOwner || $this->isGranted('ROLE_MODERATOR')) {
-            $reviews = $reviewRepo->findBy(
-                [
-                    'target' => $user,
-                    'status' => [Review::STATUS_APPROVED, Review::STATUS_PENDING]
-                ],
-                ['id' => 'DESC']
-            );
-        } else {
-            $reviews = $reviewRepo->findBy(
-                [
-                    'target' => $user,
-                    'status' => Review::STATUS_APPROVED
-                ],
-                ['id' => 'DESC']
-            );
-        }
+        $reviewStatuses = ($isOwner || $this->isGranted('ROLE_MODERATOR'))
+            ? [Review::STATUS_APPROVED, Review::STATUS_PENDING]
+            : [Review::STATUS_APPROVED];
+
+        $reviews = $reviewRepo->findBy(
+            ['target' => $user, 'status' => $reviewStatuses],
+            ['id' => 'DESC']
+        );
 
         if ($isOwner && $request->isMethod('POST') && $request->request->has('nickname')) {
             if (!$profile) {
@@ -70,15 +60,16 @@ class ProfileController extends AbstractController
 
             $profile->setNickname(trim($request->request->get('nickname')))
                 ->setSkillLevel($request->request->get('skillLevel'))
-                ->setBio(trim($request->request->get('bio')));
+                ->setBio(trim($request->request->get('bio', '')));
 
             $selectedGameIds = $request->request->all('favoriteGames');
-            foreach ($profile->getFavoriteGames() as $oldGame) {
-                $profile->removeFavoriteGame($oldGame);
-            }
-            foreach ($selectedGameIds as $gameId) {
-                $game = $gameRepo->find($gameId);
-                if ($game) $profile->addFavoriteGame($game);
+
+            $profile->getFavoriteGames()->clear();
+            if (!empty($selectedGameIds)) {
+                $selectedGames = $gameRepo->findBy(['id' => $selectedGameIds]);
+                foreach ($selectedGames as $game) {
+                    $profile->addFavoriteGame($game);
+                }
             }
 
             $em->flush();
@@ -91,7 +82,7 @@ class ProfileController extends AbstractController
             'profile' => $profile,
             'allGames' => $allGames,
             'reviews' => $reviews,
-            'isOwner' => $isOwner
+            'isOwner' => $isOwner,
         ]);
     }
 }

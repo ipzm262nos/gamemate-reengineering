@@ -2,6 +2,8 @@
 
 namespace App\Controller\Admin;
 
+use App\Entity\GameRoom;
+use App\Entity\Review;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Repository\GameRepository;
@@ -29,9 +31,9 @@ class AdminDashboardController extends AbstractController
         return $this->render('admin/dashboard.html.twig', [
             'stats' => [
                 'total_users' => $userRepo->count([]),
-                'active_rooms' => $roomRepo->count(['status' => 'open']),
+                'active_rooms' => $roomRepo->count(['status' => GameRoom::STATUS_OPEN]),
                 'total_games' => $gameRepo->count([]),
-                'pending_reviews' => $reviewRepo->count(['status' => 'pending']),
+                'pending_reviews' => $reviewRepo->count(['status' => Review::STATUS_PENDING]),
                 'blocked_users' => $userRepo->count(['blocked' => true]),
             ]
         ]);

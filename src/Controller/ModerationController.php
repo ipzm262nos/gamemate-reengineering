@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Review;
 use App\Repository\ReviewRepository;
+use App\Service\RatingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,27 +18,15 @@ class ModerationController extends AbstractController
     {
         $this->denyAccessUnlessGranted('ROLE_MODERATOR');
 
-        $pendingReviews = $reviewRepo->findBy(['status' => Review::STATUS_PENDING], ['id' => 'ASC']);
-
         return $this->render('moderation/base.html.twig', [
-            'reviews' => $pendingReviews
+            'reviews' => $reviewRepo->findBy(['status' => Review::STATUS_PENDING], ['id' => 'ASC']),
         ]);
     }
-    /** @noinspection PhpParameterDefaultValueIsNotCompatible */
+
     #[Route('/reviews/{id}/approve', name: 'moderation_review_approve', methods: ['POST'])]
-    public function approve(
-        Review $review,
-        EntityManagerInterface $em,
-        \App\Service\RatingService $ratingService
-    ): Response {
-        $this->denyAccessUnlessGranted('ROLE_MODERATOR');
-
-        $review->setStatus(Review::STATUS_APPROVED);
-        $review->setModeratedBy($this->getUser());
-        $review->setModeratedAt(new \DateTimeImmutable());
-
-        $em->flush();
-
+    public function approve(Review $review, EntityManagerInterface $em, RatingService $ratingService): Response
+    {
+        $this->moderate($review, Review::STATUS_APPROVED, $em);
         $ratingService->recalcUserRating($review->getTarget());
 
         $this->addFlash('success', 'Відгук схвалено, рейтинг гравця оновлено!');
@@ -47,15 +36,19 @@ class ModerationController extends AbstractController
     #[Route('/reviews/{id}/reject', name: 'moderation_review_reject', methods: ['POST'])]
     public function reject(Review $review, EntityManagerInterface $em): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_MODERATOR');
-
-        $review->setStatus(Review::STATUS_REJECTED);
-        $review->setModeratedBy($this->getUser());
-        $review->setModeratedAt(new \DateTimeImmutable());
-
-        $em->flush();
+        $this->moderate($review, Review::STATUS_REJECTED, $em);
 
         $this->addFlash('error', 'Відгук відхилено.');
         return $this->redirectToRoute('moderation_reviews_index');
+    }
+
+    private function moderate(Review $review, string $status, EntityManagerInterface $em): void
+    {
+        $this->denyAccessUnlessGranted('ROLE_MODERATOR');
+
+        $review->setStatus($status);
+        $review->setModeratedBy($this->getUser());
+        $review->setModeratedAt(new \DateTimeImmutable());
+        $em->flush();
     }
 }

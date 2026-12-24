@@ -13,6 +13,6 @@ class DashboardController extends AbstractController
     {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
 
-        return $this->render('base.html.twig');
+        return $this->redirectToRoute('room_list');
     }
 }

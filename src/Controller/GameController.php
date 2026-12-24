@@ -16,24 +16,16 @@ class GameController extends AbstractController
     {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
 
-        $genreId = $request->query->get('genre');
+        $genreId = $request->query->getInt('genre');
 
-        if ($genreId) {
-            $genre = $genreRepo->find($genreId);
-            $games = $genre ? $gameRepo->createQueryBuilder('g')
-                ->innerJoin('g.genres', 'genre')
-                ->where('genre.id = :id')
-                ->setParameter('id', $genreId)
-                ->getQuery()
-                ->getResult() : $gameRepo->findAll();
-        } else {
-            $games = $gameRepo->findAll();
-        }
+        $games = $genreId
+            ? $gameRepo->findByGenreId($genreId)
+            : $gameRepo->findAll();
 
         return $this->render('game/catalog.html.twig', [
             'games' => $games,
             'genres' => $genreRepo->findAll(),
-            'currentGenre' => $genreId
+            'currentGenre' => $genreId ?: null,
         ]);
     }
 }
