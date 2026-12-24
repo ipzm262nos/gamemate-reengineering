@@ -1,0 +1,5 @@
+{# Обкладинка гри: game. Колір залежить від id, тож ігри легко розрізнити #}
+{% set hue = (game.id * 67) % 360 %}
+<div class="h-32 rounded-xl mb-4 flex items-center justify-center" style="background: linear-gradient(135deg, hsl({{ hue }} 55% 32%), hsl({{ (hue + 50) % 360 }} 55% 20%))" aria-hidden="true">
+    <span class="text-4xl font-black text-white/80">{{ game.title|slice(0, 2)|upper }}</span>
+</div>

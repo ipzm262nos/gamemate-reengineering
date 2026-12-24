@@ -1,103 +1,44 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Активні ігри - GameMate{% endblock %}
+{% block title %}Активні кімнати - GameMate{% endblock %}
 
 {% block body %}
     <div class="max-w-6xl mx-auto">
-        {% for message in app.flashes('error') %}
-            <div class="bg-red-500/20 border border-red-500 text-red-200 p-4 rounded-xl mb-6 border border-red-500 shadow-lg animate-pulse">
-                {{ message }}
-            </div>
-        {% endfor %}
+        {{ include('_flashes.html.twig') }}
 
-        <div class="flex justify-between items-center mb-8">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
             <div>
-                <h1 class="text-3xl font-bold text-white">🎮 Активні кімнати</h1>
+                <h1 class="text-3xl font-bold text-white">Активні кімнати</h1>
                 <p class="text-slate-400 text-sm mt-1">Список оновлюється автоматично</p>
             </div>
-            <a href="{{ path('room_create') }}" class="btn-primary px-6 py-3 rounded-xl font-bold shadow-lg shadow-indigo-500/20 transition-transform active:scale-95">
-                ➕ Створити кімнату
-            </a>
+            <a href="{{ path('room_create') }}" class="btn-primary px-6 py-3 rounded-xl font-bold">Створити кімнату</a>
         </div>
 
-        <div id="rooms-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% set field = 'bg-slate-800 border border-slate-700 p-2.5 rounded-xl text-white text-sm' %}
+        {{ form_start(filter, {action: path('room_list'), attr: {class: 'flex flex-wrap items-center gap-3 mb-8', id: 'room-filter'}}) }}
+            {{ form_widget(filter.game, {attr: {class: field, 'aria-label': 'Гра'}}) }}
+            {{ form_widget(filter.genre, {attr: {class: field, 'aria-label': 'Жанр'}}) }}
+            {{ form_widget(filter.skill, {attr: {class: field, 'aria-label': 'Рівень гри'}}) }}
+            <label class="flex items-center gap-2 text-sm text-slate-300">
+                {{ form_widget(filter.free) }} Є вільні місця
+            </label>
+            <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-700 hover:bg-slate-600 text-white">Застосувати</button>
+            <a href="{{ path('room_list') }}" class="text-sm text-indigo-400 hover:text-indigo-300">Скинути</a>
+        {{ form_end(filter) }}
+
+        <div id="rooms-container" data-url="{{ path('api_rooms_data') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {% for room in rooms %}
-                {{ include('room/_card.html.twig', {
-                    id: room.id,
-                    title: room.gameTitle,
-                    genres: room.gameGenre,
-                    players: room.currentPlayers,
-                    maxPlayers: room.maxPlayers
-                }, with_context = false) }}
-            {% else %}
-                <div id="no-rooms-msg" class="col-span-full py-16 text-center card bg-slate-900/40 border-dashed border-slate-800">
-                    <p class="text-slate-500">Зараз немає відкритих кімнат. Будьте першим!</p>
-                </div>
+                {{ include('room/_card.html.twig', {room: room}, with_context = false) }}
             {% endfor %}
         </div>
+        <p id="no-rooms-msg" class="py-16 text-center text-slate-400 {{ rooms ? 'hidden' : '' }}">
+            Відкритих кімнат не знайдено. Змініть фільтри або створіть свою.
+        </p>
     </div>
 
     {# Зразок картки для кімнат, що з'являються без перезавантаження сторінки #}
     <template id="room-template">
-        {{ include('room/_card.html.twig', {id: 0, title: '', genres: '', players: 0, maxPlayers: 1}, with_context = false) }}
+        {{ include('room/_card.html.twig', {room: {id: 0, gameTitle: '', gameGenre: '', ownerName: '', skillLevel: null, description: null, currentPlayers: 0, maxPlayers: 1, isFull: false, isMember: false}}, with_context = false) }}
     </template>
-
-    <script>
-        const container = document.getElementById('rooms-container');
-        const roomTemplate = document.getElementById('room-template');
-
-        // Назви потрапляють на сторінку лише через textContent, тому HTML у них не виконується
-        function fillCard(card, r) {
-            card.querySelector('.p-count').textContent = `${r.currentPlayers} / ${r.maxPlayers}`;
-            card.querySelector('.full-badge').classList.toggle('hidden', !r.isFull);
-            const button = card.querySelector('.j-btn');
-            button.disabled = r.isFull;
-            button.textContent = r.isFull ? 'Місць немає' : 'Приєднатися';
-        }
-
-        function createCard(r) {
-            const card = roomTemplate.content.firstElementChild.cloneNode(true);
-            card.dataset.id = r.id;
-            card.querySelector('.r-genre').textContent = r.gameGenre;
-            card.querySelector('.r-title').textContent = r.gameTitle;
-            card.querySelector('form').action = `/rooms/${Number(r.id)}/join`;
-            card.classList.add('opacity-0', 'scale-95');
-            setTimeout(() => card.classList.remove('opacity-0', 'scale-95'), 50);
-            return card;
-        }
-
-        async function updateLobby() {
-            try {
-                const res = await fetch('/api/rooms/data');
-                if (res.redirected) {
-                    window.location.reload();
-                    return;
-                }
-                const rooms = await res.json();
-                const activeIds = rooms.map(r => String(r.id));
-
-                container.querySelectorAll('.room-card').forEach(card => {
-                    if (!activeIds.includes(card.dataset.id)) {
-                        card.classList.add('opacity-0', 'scale-95');
-                        setTimeout(() => card.remove(), 300);
-                    }
-                });
-
-                // Сервер віддає нові кімнати першими, а prepend() перевертає порядок
-                rooms.reverse().forEach(r => {
-                    let card = container.querySelector(`.room-card[data-id="${Number(r.id)}"]`);
-                    if (!card) {
-                        document.getElementById('no-rooms-msg')?.remove();
-                        card = createCard(r);
-                        container.prepend(card);
-                    }
-                    fillCard(card, r);
-                });
-            } catch (e) {
-                console.error("Помилка лобі:", e);
-            }
-        }
-
-        setInterval(updateLobby, 4000);
-    </script>
+    <script src="{{ asset('js/lobby.js') }}" defer></script>
 {% endblock %}

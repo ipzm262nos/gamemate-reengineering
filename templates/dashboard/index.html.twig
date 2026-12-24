@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Дашборд - GameMate{% endblock %}
+
+{% block body %}
+    <div class="max-w-6xl mx-auto space-y-12">
+        <div class="flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-white">Вітаємо, {{ app.user.displayName }}!</h1>
+                <p class="text-slate-400 text-sm mt-1">Гравців на платформі: {{ playersTotal }}. Відкритих кімнат: {{ openRoomsTotal }}.</p>
+            </div>
+            <a href="{{ path('room_create') }}" class="btn-primary px-6 py-3 rounded-xl font-bold">Створити кімнату</a>
+        </div>
+
+        {% if myRooms %}
+            <section id="my-rooms">
+                <h2 class="text-xl font-bold text-white mb-4">Мої кімнати</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for room in myRooms %}{{ include('room/_card.html.twig') }}{% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        <section id="matches">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-white">Рекомендовані напарники</h2>
+                {% if matches %}<a href="{{ path('teammate_list') }}" class="text-sm text-indigo-400 hover:text-indigo-300">Усі напарники</a>{% endif %}
+            </div>
+            {% if matches %}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for match in matches %}{{ include('teammate/_card.html.twig') }}{% endfor %}
+                </div>
+            {% else %}
+                {{ include('teammate/_empty.html.twig') }}
+            {% endif %}
+        </section>
+
+        <section id="fresh-rooms">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-white">Нові кімнати з вільними місцями</h2>
+                <a href="{{ path('room_list') }}" class="text-sm text-indigo-400 hover:text-indigo-300">Усі кімнати</a>
+            </div>
+            {% if freshRooms %}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for room in freshRooms %}{{ include('room/_card.html.twig') }}{% endfor %}
+                </div>
+            {% else %}
+                <p class="text-slate-400">Зараз вільних кімнат немає. Створіть свою, і гравці її побачать.</p>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

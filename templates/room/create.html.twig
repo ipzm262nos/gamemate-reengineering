@@ -19,7 +19,19 @@
                 <label class="block text-sm font-medium text-slate-400 mb-2">Максимальна кількість гравців (2-10)</label>
                 {{ form_widget(form.maxPlayers, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all'}}) }}
                 {{ form_errors(form.maxPlayers) }}
-                <p class="text-[10px] text-slate-500 mt-2 italic">* Якщо ви вийдете з кімнати як власник, вона буде автоматично закрита.</p>
+                <p class="text-xs text-slate-400 mt-2">Якщо ви вийдете з кімнати як власник, вона буде автоматично закрита.</p>
+            </div>
+
+            <div>
+                <label for="skillLevel" class="block text-sm font-medium text-slate-400 mb-2">Бажаний рівень гравців</label>
+                {{ form_widget(form.skillLevel, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all'}}) }}
+                {{ form_errors(form.skillLevel) }}
+            </div>
+
+            <div>
+                <label for="description" class="block text-sm font-medium text-slate-400 mb-2">Опис (необов'язково)</label>
+                {{ form_widget(form.description, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all', placeholder: 'Наприклад: рейтингові ігри ввечері, є мікрофон'}}) }}
+                {{ form_errors(form.description) }}
             </div>
 
             <button type="submit" class="btn-primary w-full py-4 font-bold rounded-xl shadow-lg shadow-indigo-500/20 active:scale-95 transition-transform">

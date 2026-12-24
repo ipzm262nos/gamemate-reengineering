@@ -29,12 +29,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {% for game in games %}
                 <div class="card border border-slate-800 bg-slate-900/50 hover:border-indigo-500/50 transition-all group">
-                    <div class="h-40 bg-slate-800 rounded-xl mb-4 flex items-center justify-center overflow-hidden relative">
-                        <span class="text-4xl group-hover:scale-110 transition-transform duration-300">🎮</span>
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                            <a href="{{ path('room_create') }}" class="w-full py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold text-center">Створити кімнату</a>
-                        </div>
-                    </div>
+                    {{ include('game/_cover.html.twig') }}
 
                     <h3 class="text-lg font-bold text-white mb-2">{{ game.title }}</h3>
 
@@ -44,6 +39,10 @@
                             {{ genre.title }}
                         </span>
                         {% endfor %}
+                    </div>
+                    <div class="flex gap-2 mt-5 text-sm font-bold text-center">
+                        <a href="{{ path('room_list', {game: game.id}) }}" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Кімнати</a>
+                        <a href="{{ path('room_create', {game: game.id}) }}" class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">Створити</a>
                     </div>
                 </div>
             {% else %}

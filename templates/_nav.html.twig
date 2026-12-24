@@ -1,0 +1,11 @@
+{% set route = app.request.attributes.get('_route')|default('') %}
+<a href="{{ path('app_dashboard') }}" class="nav-link {{ route == 'app_dashboard' ? 'nav-active' : '' }}">🏠 Дашборд</a>
+<a href="{{ path('teammate_list') }}" class="nav-link {{ route == 'teammate_list' ? 'nav-active' : '' }}">🤝 Напарники</a>
+<a href="{{ path('room_list') }}" class="nav-link {{ route starts with 'room_' ? 'nav-active' : '' }}">🎮 Кімнати</a>
+<a href="{{ path('game_catalog') }}" class="nav-link {{ route == 'game_catalog' ? 'nav-active' : '' }}">📚 Каталог</a>
+{% if is_granted('ROLE_MODERATOR') %}
+    <a href="{{ path('moderation_reviews_index') }}" class="nav-link text-amber-400 {{ route starts with 'moderation_' ? 'nav-active' : '' }}">🛡️ Модерація</a>
+{% endif %}
+{% if is_granted('ROLE_ADMIN') %}
+    <a href="{{ path('admin_game_index') }}" class="nav-link text-red-400 {{ route starts with 'admin_' ? 'nav-active' : '' }}">⚙️ Адмін</a>
+{% endif %}

@@ -1,0 +1,8 @@
+<div class="card border-dashed border-slate-700 text-center py-10">
+    {% if app.user.profile is null or app.user.profile.favoriteGames is empty %}
+        <p class="text-slate-300 mb-4">Додайте улюблені ігри, і ми підберемо напарників.</p>
+        <a href="{{ path('user_profile_view') }}" class="btn-primary inline-block px-6 py-3 rounded-xl font-bold">Заповнити профіль</a>
+    {% else %}
+        <p class="text-slate-300">Поки ніхто не грає у ваші ігри. Додайте ще кілька у профілі або створіть кімнату.</p>
+    {% endif %}
+</div>

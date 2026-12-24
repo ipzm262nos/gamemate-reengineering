@@ -1,0 +1,26 @@
+{# Рекомендований напарник: match (App\Dto\TeammateMatch) #}
+{% set user = match.profile.user %}
+<div class="teammate-card card border border-slate-800 flex flex-col justify-between">
+    <div>
+        <div class="flex items-center justify-between gap-3 mb-4">
+            <a href="{{ path('user_profile_view', {id: user.id}) }}" class="flex items-center gap-3 min-w-0 group">
+                <span class="w-12 h-12 shrink-0 rounded-xl bg-indigo-600/30 text-indigo-200 font-bold flex items-center justify-center">{{ match.profile.nickname|slice(0, 1)|upper }}</span>
+                <span class="font-bold text-white truncate group-hover:text-indigo-300">{{ match.profile.nickname }}</span>
+            </a>
+            <span class="match-score shrink-0 text-lg font-black text-green-400" title="Сумісність: спільні ігри, рівень і рейтинг">{{ match.score }}%</span>
+        </div>
+        <div class="flex items-center gap-3 mb-3">
+            <span class="bg-amber-500/20 text-amber-300 text-xs px-2 py-1 rounded font-bold">{{ match.profile.skillLevel.value }}</span>
+            {{ include('profile/_rating.html.twig', {rating: match.rating ?? 0, hasRating: match.rating is not null}, with_context = false) }}
+        </div>
+        <p class="text-sm text-slate-400 mb-5">Спільні ігри: <span class="text-slate-200">{{ match.commonGames|map(g => g.title)|join(', ') }}</span></p>
+    </div>
+    {% if match.openRoomId %}
+        <form method="post" action="{{ path('room_join', {id: match.openRoomId}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('room') }}">
+            <button type="submit" class="w-full py-3 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-500 text-white">Приєднатися до кімнати</button>
+        </form>
+    {% else %}
+        <a href="{{ path('user_profile_view', {id: user.id}) }}" class="block w-full text-center py-3 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">Переглянути профіль</a>
+    {% endif %}
+</div>
