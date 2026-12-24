@@ -8,6 +8,11 @@ doctrine:
 
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+
+        # WAMP типово створює таблиці MyISAM, який ігнорує зовнішні ключі
+        default_table_options:
+            engine: InnoDB
+            charset: utf8mb4
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true
