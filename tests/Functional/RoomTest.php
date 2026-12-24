@@ -4,6 +4,7 @@ namespace App\Tests\Functional;
 
 use App\Entity\GameRoom;
 use App\Enum\RoomStatus;
+use App\Enum\SkillLevel;
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -165,7 +166,69 @@ class RoomTest extends AppTestCase
             'isFull' => true,
             'gameTitle' => 'Dota 2',
             'gameGenre' => 'MOBA',
+            'ownerName' => 'owner',
+            'skillLevel' => null,
+            'description' => null,
+            'isMember' => true,
         ], $rooms[0]);
+    }
+
+    public function testRoomKeepsSkillLevelAndDescription(): void
+    {
+        $game = $this->game();
+        $this->client->loginUser($this->user('owner'));
+
+        $page = $this->client->request('GET', '/rooms/create?game='.$game->getId());
+        $form = $page->selectButton('Створити кімнату')->form();
+        self::assertSame((string) $game->getId(), $form['game_id']->getValue());
+        $this->client->submit($form, ['skillLevel' => 'Pro', 'description' => 'Рейтинг ввечері']);
+
+        $this->client->request('GET', '/rooms');
+        self::assertSelectorTextSame('#rooms-container .r-skill', 'Pro');
+        self::assertSelectorTextSame('#rooms-container .r-description', 'Рейтинг ввечері');
+        self::assertSelectorTextSame('#rooms-container .j-btn', 'Відкрити чат');
+    }
+
+    public function testTooLongDescriptionIsRejected(): void
+    {
+        $game = $this->game();
+        $this->client->loginUser($this->user('owner'));
+
+        $this->post('/rooms/create', ['game_id' => $game->getId(), 'maxPlayers' => 4, 'description' => str_repeat('ї', 201)], 'room');
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testLobbyFiltersApplyToPageAndApi(): void
+    {
+        $owner = $this->user('owner');
+        $cs = $this->game('CS2', 'Shooter');
+        $dota = $this->game('Dota 2', 'MOBA');
+        $this->room($owner, 2, [$this->user('second')], game: $cs);
+        $this->room($owner, game: $cs)->setSkillLevel(SkillLevel::Pro);
+        $this->room($owner, game: $dota)->setSkillLevel(SkillLevel::Beginner);
+        $this->em()->flush();
+        $genre = $dota->getGenres()->first()->getId();
+        $this->client->loginUser($this->user('viewer'));
+
+        $expected = [
+            '' => ['Dota 2', 'CS2', 'CS2'],
+            '?game='.$cs->getId() => ['CS2', 'CS2'],
+            '?genre='.$genre => ['Dota 2'],
+            '?free=1' => ['Dota 2', 'CS2'],
+            // Кімната без рівня підходить усім
+            '?skill=Pro' => ['CS2', 'CS2'],
+            '?skill=Pro&free=1' => ['CS2'],
+            '?game='.$dota->getId().'&skill=Pro' => [],
+            // Некоректні значення не ламають сторінку
+            '?game=999999&skill=xxx&unknown=1' => ['Dota 2', 'CS2', 'CS2'],
+        ];
+        foreach ($expected as $query => $titles) {
+            $page = $this->client->request('GET', '/rooms'.$query);
+            self::assertSame($titles, $page->filter('#rooms-container .r-title')->each(fn ($n) => $n->text()), "page $query");
+            $this->client->request('GET', '/api/rooms/data'.$query);
+            self::assertSame($titles, array_column($this->json(), 'gameTitle'), "api $query");
+        }
     }
 
     public function testLobbyQueriesDoNotDependOnRoomCount(): void

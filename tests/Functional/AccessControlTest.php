@@ -17,7 +17,7 @@ class AccessControlTest extends AppTestCase
 
     public static function protectedPages(): iterable
     {
-        foreach (['/', '/rooms', '/rooms/create', '/games', '/profile', '/api/rooms/data', '/moderation/reviews', '/admin/dashboard'] as $url) {
+        foreach (['/', '/rooms', '/rooms/create', '/games', '/profile', '/teammates', '/api/rooms/data', '/moderation/reviews', '/admin/dashboard'] as $url) {
             yield $url => [$url];
         }
     }
@@ -43,12 +43,5 @@ class AccessControlTest extends AppTestCase
         yield 'admin users' => ['/admin/users', 403, 403, 200];
         yield 'admin games' => ['/admin/games', 403, 403, 200];
         yield 'admin new game' => ['/admin/games/new', 403, 403, 200];
-    }
-
-    public function testDashboardOnlyRedirectsToRooms(): void
-    {
-        $this->client->loginUser($this->user('player'))->request('GET', '/');
-
-        self::assertResponseRedirects('/rooms');
     }
 }

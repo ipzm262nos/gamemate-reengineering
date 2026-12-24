@@ -51,6 +51,20 @@ class ChatTest extends AppTestCase
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM message'));
     }
 
+    public function testOnlyNewMessagesAreReturned(): void
+    {
+        $owner = $this->user('owner');
+        $room = $this->room($owner);
+        $first = $this->message($room, $owner, 'перше');
+        $second = $this->message($room, $owner, 'друге');
+        $this->client->loginUser($owner);
+
+        foreach ([0 => ['перше', 'друге'], $first->getId() => ['друге'], $second->getId() => []] as $after => $texts) {
+            $this->client->request('GET', $this->url($room, 'messages').'?after='.$after);
+            self::assertSame($texts, array_column($this->json()['messages'], 'text'));
+        }
+    }
+
     public function testTooLongMessageIsRejected(): void
     {
         $owner = $this->user('owner');
@@ -137,9 +151,11 @@ class ChatTest extends AppTestCase
         $room = $this->room($owner);
         $this->client->loginUser($owner);
 
-        foreach (['/rooms', $this->url($room, 'chat')] as $page) {
+        foreach (['/rooms' => 'js/lobby.js', $this->url($room, 'chat') => 'js/chat.js'] as $page => $script) {
             $this->client->request('GET', $page);
+            self::assertSelectorExists("script[src='/$script']");
             self::assertStringNotContainsString('innerHTML', $this->client->getResponse()->getContent());
+            self::assertStringNotContainsString('innerHTML', file_get_contents(dirname(__DIR__, 2)."/public/$script"));
         }
     }
 

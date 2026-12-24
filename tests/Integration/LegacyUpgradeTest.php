@@ -71,7 +71,7 @@ class LegacyUpgradeTest extends KernelTestCase
     public function testOnlyNewMigrationsAreRegistered(): void
     {
         self::assertSame(
-            ['DoctrineMigrations\Version20261224120000', 'DoctrineMigrations\Version20261224120100', 'DoctrineMigrations\Version20261224130000'],
+            ['DoctrineMigrations\Version20261224120000', 'DoctrineMigrations\Version20261224120100', 'DoctrineMigrations\Version20261224130000', 'DoctrineMigrations\Version20261224140000'],
             self::$db->fetchFirstColumn('SELECT version FROM doctrine_migration_versions ORDER BY version'),
         );
     }

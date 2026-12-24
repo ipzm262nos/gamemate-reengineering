@@ -7,10 +7,12 @@ use App\Entity\Game;
 use App\Entity\GameRoom;
 use App\Entity\Genre;
 use App\Entity\Message;
+use App\Entity\Profile;
 use App\Entity\Review;
 use App\Entity\User;
 use App\Enum\ReviewStatus;
 use App\Enum\RoomStatus;
+use App\Enum\SkillLevel;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -95,6 +97,18 @@ abstract class AppTestCase extends WebTestCase
         }
 
         return $this->save($room);
+    }
+
+    /** @param Game[] $games */
+    protected function profile(User $user, SkillLevel $level, array $games): Profile
+    {
+        $profile = (new Profile())->setUser($user)->setNickname('nick-'.$user->getUsername())->setSkillLevel($level);
+        foreach ($games as $game) {
+            $profile->addFavoriteGame($game);
+        }
+        $user->setProfile($profile);
+
+        return $this->save($profile);
     }
 
     protected function message(GameRoom $room, User $author, string $text): Message
