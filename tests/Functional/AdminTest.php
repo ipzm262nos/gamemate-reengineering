@@ -6,7 +6,6 @@ use App\Entity\Game;
 use App\Entity\Review;
 use App\Entity\User;
 use App\Tests\AppTestCase;
-use PHPUnit\Framework\Attributes\Group;
 
 class AdminTest extends AppTestCase
 {
@@ -16,11 +15,11 @@ class AdminTest extends AppTestCase
         [$shooter, $rpg] = $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM genre ORDER BY id');
         $this->client->loginUser($this->admin());
 
-        $this->client->request('POST', '/admin/games/new', ['title' => 'New', 'genres' => [$shooter]]);
+        $this->post('/admin/games/new', ['title' => 'New', 'genres' => [$shooter]], 'admin_game');
         self::assertResponseRedirects('/admin/games');
         $id = $this->scalar("SELECT id FROM game WHERE title = 'New'");
 
-        $this->client->request('POST', "/admin/games/$id/edit", ['title' => 'Renamed', 'genres' => [$rpg]]);
+        $this->post("/admin/games/$id/edit", ['title' => 'Renamed', 'genres' => [$rpg]], 'admin_game');
         $game = $this->em()->find(Game::class, $id);
         self::assertSame('Renamed', $game->getTitle());
         self::assertSame(['RPG'], $game->getGenres()->map(fn ($g) => $g->getTitle())->getValues());
@@ -100,7 +99,7 @@ class AdminTest extends AppTestCase
         $this->user('taken');
         $this->client->loginUser($this->admin());
 
-        $this->client->request('POST', "/admin/user/$id/edit", ['username' => 'taken']);
+        $this->post("/admin/user/$id/edit", ['username' => 'taken'], 'admin_user');
 
         self::assertResponseRedirects("/admin/user/$id/edit");
         $this->client->followRedirect();
@@ -108,19 +107,17 @@ class AdminTest extends AppTestCase
         self::assertSame('player', $this->scalar('SELECT username FROM users WHERE id = ?', [$id]));
     }
 
-    /** Має бути: запит без CSRF-токена відхиляється, а ролі беруться лише з дозволеного списку. */
-    #[Group('legacy-defect')]
-    public function testDefectRolesChangeWithoutCsrfTokenAndWhitelist(): void
+    public function testAdminAssignsOnlyKnownRoles(): void
     {
         $id = $this->user('player')->getId();
         $this->client->loginUser($this->admin());
 
-        $this->client->request('POST', "/admin/user/$id/edit", ['username' => 'renamed', 'roles' => ['ROLE_ANYTHING'], 'blocked' => 'on']);
+        $this->post("/admin/user/$id/edit", ['username' => 'renamed', 'roles' => ['ROLE_MODERATOR', 'ROLE_ANYTHING'], 'blocked' => 'on'], 'admin_user');
 
         self::assertResponseRedirects('/admin/users');
         $user = $this->em()->find(User::class, $id);
         self::assertSame('renamed', $user->getUsername());
-        self::assertEqualsCanonicalizing(['ROLE_ANYTHING', 'ROLE_USER', 'ROLE_PLAYER'], $user->getRoles());
+        self::assertEqualsCanonicalizing(['ROLE_MODERATOR', 'ROLE_USER', 'ROLE_PLAYER'], $user->getRoles());
         self::assertTrue($user->isBlocked());
     }
 

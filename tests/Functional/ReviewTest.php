@@ -6,18 +6,19 @@ use App\Entity\Review;
 use App\Entity\User;
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 class ReviewTest extends AppTestCase
 {
-    public function testNewReviewWaitsForModerationAndDoesNotAffectRating(): void
+    public function testTeammateSendsReviewThatWaitsForModeration(): void
     {
-        $target = $this->user('target');
+        [$author, $target] = $this->teammates();
+        $url = '/profile/'.$target->getId();
+        $this->client->loginUser($author);
 
-        $this->client->loginUser($this->user('author'));
-        $this->send($target, 1, 'Токсичний');
+        $form = $this->client->request('GET', $url)->selectButton('Надіслати відгук')->form();
+        $this->client->submit($form, ['score' => 1, 'text' => 'Токсичний']);
 
-        self::assertResponseRedirects('/profile/'.$target->getId());
+        self::assertResponseRedirects($url);
         self::assertSame('pending', $this->scalar('SELECT status FROM review'));
         self::assertSame(5.0, $this->rating($target));
     }
@@ -25,12 +26,12 @@ class ReviewTest extends AppTestCase
     #[DataProvider('invalidReviews')]
     public function testInvalidReviewIsRejected(int $score, string $text): void
     {
-        $target = $this->user('target');
+        [$author, $target] = $this->teammates();
 
-        $this->client->loginUser($this->user('author'));
+        $this->client->loginUser($author);
         $this->send($target, $score, $text);
 
-        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM review'));
+        self::assertSame(0, $this->reviews());
     }
 
     public static function invalidReviews(): iterable
@@ -42,26 +43,82 @@ class ReviewTest extends AppTestCase
 
     public function testPlayerCannotReviewHimself(): void
     {
-        $user = $this->user('player');
+        [$user] = $this->teammates();
 
         $this->client->loginUser($user);
         $this->send($user, 5, 'Я найкращий');
 
-        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM review'));
+        self::assertSame(0, $this->reviews());
+    }
+
+    public function testStrangerCannotReviewAndSeesWhy(): void
+    {
+        $target = $this->user('target');
+        $this->room($target);
+        $this->client->loginUser($this->user('stranger'));
+
+        $page = $this->client->request('GET', '/profile/'.$target->getId());
+        self::assertCount(0, $page->selectButton('Надіслати відгук'));
+        self::assertStringContainsString('лише після спільної гри', $page->text());
+
+        $this->send($target, 1, 'Не грали, але поганий');
+        self::assertSame(0, $this->reviews());
+    }
+
+    public function testPlayersWhoLeftRoomStillPlayedTogether(): void
+    {
+        $author = $this->user('author');
+        $target = $this->user('target');
+        $room = $this->room($this->user('owner'));
+        foreach ([$author, $target] as $player) {
+            $this->client->loginUser($player);
+            $this->post('/rooms/'.$room->getId().'/join', [], 'room');
+        }
+        $this->post('/rooms/'.$room->getId().'/leave', [], 'room');
+
+        $this->client->loginUser($author);
+        $this->send($target, 4, 'Норм');
+
+        self::assertSame(1, $this->reviews());
+    }
+
+    public function testSecondReviewOfSamePlayerIsRefused(): void
+    {
+        [$author, $target] = $this->teammates();
+        $this->client->loginUser($author);
+
+        $this->send($target, 1, 'Перший');
+        $this->send($target, 5, 'Другий');
+
+        self::assertSame(['Перший'], $this->em()->getConnection()->fetchFirstColumn('SELECT text FROM review'));
+        self::assertStringContainsString('вже залишили відгук', $this->client->followRedirect()->text());
+    }
+
+    public function testRejectedReviewCanBeRewritten(): void
+    {
+        [$author, $target] = $this->teammates();
+        $this->review($author, $target, 1, Review::STATUS_REJECTED)->setModeratedBy($target);
+        $this->em()->flush();
+
+        $this->client->loginUser($author);
+        $this->send($target, 4, 'Коректний текст');
+
+        $row = $this->em()->getConnection()->fetchAllAssociative('SELECT text, score, status, moderated_by_id FROM review');
+        self::assertSame([['text' => 'Коректний текст', 'score' => 4, 'status' => 'pending', 'moderated_by_id' => null]], $row);
     }
 
     public function testApprovalSetsAverageOfApprovedReviews(): void
     {
-        $author = $this->user('author');
         $target = $this->user('target');
         $moderator = $this->moderator();
-        $this->review($author, $target, 5, Review::STATUS_APPROVED);
-        $this->review($author, $target, 4, Review::STATUS_APPROVED);
-        $this->review($author, $target, 1, Review::STATUS_REJECTED);
-        $pending = $this->review($author, $target, 2);
+        $this->review($this->user('a'), $target, 5, Review::STATUS_APPROVED);
+        $this->review($this->user('b'), $target, 4, Review::STATUS_APPROVED);
+        $this->review($this->user('c'), $target, 1, Review::STATUS_REJECTED);
+        $pending = $this->review($this->user('d'), $target, 2);
 
         $this->client->loginUser($moderator);
-        $this->moderate($pending, 'approve');
+        $action = '/moderation/reviews/'.$pending->getId().'/approve';
+        $this->client->submit($this->client->request('GET', '/moderation/reviews')->filter("form[action='$action']")->form());
 
         self::assertResponseRedirects('/moderation/reviews');
         self::assertSame(3.67, $this->rating($target));
@@ -83,9 +140,7 @@ class ReviewTest extends AppTestCase
         self::assertSame(5.0, $this->rating($target));
     }
 
-    /** Має бути: після відхилення раніше схваленого відгуку рейтинг перераховується. */
-    #[Group('legacy-defect')]
-    public function testDefectRejectingApprovedReviewLeavesOldRating(): void
+    public function testDecisionCannotBeChanged(): void
     {
         $target = $this->user('target');
         $review = $this->review($this->user('author'), $target, 1);
@@ -94,8 +149,24 @@ class ReviewTest extends AppTestCase
         $this->moderate($review, 'approve');
         $this->moderate($review, 'reject');
 
-        self::assertSame('rejected', $this->scalar('SELECT status FROM review'));
+        self::assertSame('approved', $this->scalar('SELECT status FROM review'));
         self::assertSame(1.0, $this->rating($target));
+    }
+
+    public function testModeratorCannotDecideOnOwnReviews(): void
+    {
+        $moderator = $this->moderator();
+        $player = $this->user('player');
+        $this->client->loginUser($moderator);
+
+        foreach ([$this->review($moderator, $player, 1), $this->review($player, $moderator, 5)] as $review) {
+            $this->moderate($review, 'approve');
+            self::assertResponseStatusCodeSame(403);
+        }
+        self::assertSame(['pending'], $this->em()->getConnection()->fetchFirstColumn('SELECT DISTINCT status FROM review'));
+
+        $this->client->request('GET', '/moderation/reviews');
+        self::assertSelectorNotExists('form[action$="/approve"]');
     }
 
     public function testPlayerCannotModerate(): void
@@ -122,40 +193,29 @@ class ReviewTest extends AppTestCase
         self::assertStringNotContainsString('Тут поки що порожньо', $this->client->getResponse()->getContent());
     }
 
-    /** Має бути: один відгук від автора на гравця, і лише після спільної гри. */
-    #[Group('legacy-defect')]
-    public function testDefectSameAuthorCanReviewRepeatedly(): void
+    /** @return array{User, User} автор і отримувач зі спільної кімнати */
+    private function teammates(): array
     {
+        $author = $this->user('author');
         $target = $this->user('target');
-        $this->client->loginUser($this->user('author'));
+        $this->room($author, others: [$target]);
 
-        for ($i = 0; $i < 3; ++$i) {
-            $this->send($target, 1, 'Спам');
-        }
-
-        self::assertSame(3, (int) $this->scalar('SELECT COUNT(*) FROM review'));
-    }
-
-    /** Має бути: запит без CSRF-токена відхиляється. */
-    #[Group('legacy-defect')]
-    public function testDefectModerationWorksWithoutCsrfToken(): void
-    {
-        $review = $this->review($this->user('author'), $this->user('target'), 1);
-
-        $this->client->loginUser($this->moderator());
-        $this->moderate($review, 'approve');
-
-        self::assertSame('approved', $this->scalar('SELECT status FROM review'));
+        return [$author, $target];
     }
 
     private function send(User $target, int $score, string $text): void
     {
-        $this->client->request('POST', '/user/'.$target->getId().'/review', compact('score', 'text'));
+        $this->post('/user/'.$target->getId().'/review', compact('score', 'text'), 'review');
     }
 
     private function moderate(Review $review, string $action): void
     {
-        $this->client->request('POST', '/moderation/reviews/'.$review->getId().'/'.$action);
+        $this->post('/moderation/reviews/'.$review->getId().'/'.$action, [], 'moderation');
+    }
+
+    private function reviews(): int
+    {
+        return (int) $this->scalar('SELECT COUNT(*) FROM review');
     }
 
     private function rating(User $user): float

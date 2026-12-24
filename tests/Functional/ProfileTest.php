@@ -89,6 +89,6 @@ class ProfileTest extends AppTestCase
 
     private function save(array $data): void
     {
-        $this->client->request('POST', '/profile', $data);
+        $this->post('/profile', $data, 'profile');
     }
 }

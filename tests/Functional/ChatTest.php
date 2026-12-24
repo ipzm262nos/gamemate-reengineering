@@ -4,7 +4,6 @@ namespace App\Tests\Functional;
 
 use App\Entity\GameRoom;
 use App\Tests\AppTestCase;
-use PHPUnit\Framework\Attributes\Group;
 
 class ChatTest extends AppTestCase
 {
@@ -14,7 +13,7 @@ class ChatTest extends AppTestCase
         $room = $this->room($owner);
         $this->client->loginUser($owner);
 
-        $this->client->xmlHttpRequest('POST', $this->url($room, 'chat'), ['text' => '  Привіт!  ']);
+        $this->post($this->url($room, 'chat'), ['text' => '  Привіт!  '], 'chat', ajax: true);
         self::assertSame(['ok' => true], $this->json());
 
         $this->client->request('GET', $this->url($room, 'messages'));
@@ -33,7 +32,8 @@ class ChatTest extends AppTestCase
         $owner = $this->user('owner');
         $room = $this->room($owner);
 
-        $this->client->loginUser($owner)->request('POST', $this->url($room, 'chat'), ['text' => 'Привіт']);
+        $this->client->loginUser($owner);
+        $this->post($this->url($room, 'chat'), ['text' => 'Привіт'], 'chat');
 
         self::assertResponseRedirects($this->url($room, 'chat'));
     }
@@ -43,7 +43,8 @@ class ChatTest extends AppTestCase
         $owner = $this->user('owner');
         $room = $this->room($owner);
 
-        $this->client->loginUser($owner)->xmlHttpRequest('POST', $this->url($room, 'chat'), ['text' => '   ']);
+        $this->client->loginUser($owner);
+        $this->post($this->url($room, 'chat'), ['text' => '   '], 'chat', ajax: true);
 
         self::assertResponseStatusCodeSame(400);
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM message'));
@@ -63,39 +64,49 @@ class ChatTest extends AppTestCase
         self::assertSame(['status' => 'closed', 'messages' => []], $this->json());
     }
 
-    /** Має бути: 403 для всіх, хто не є учасником кімнати. */
-    #[Group('legacy-defect')]
-    public function testDefectStrangerReadsAndWritesChat(): void
+    public function testStrangerCannotReadOrWriteChat(): void
     {
         $owner = $this->user('owner');
         $room = $this->room($owner);
         $this->message($room, $owner, 'приватне');
-        $this->client->loginUser($this->user('stranger'));
 
-        $this->client->request('GET', $this->url($room, 'messages'));
-        self::assertSame('приватне', $this->json()['messages'][0]['text']);
-
-        $this->client->xmlHttpRequest('POST', $this->url($room, 'chat'), ['text' => 'я тут']);
-        self::assertResponseIsSuccessful();
-        self::assertSame(2, (int) $this->scalar('SELECT COUNT(*) FROM message'));
+        // Роль адміністратора теж не відкриває чужі розмови
+        foreach ([$this->user('stranger'), $this->admin()] as $stranger) {
+            $this->client->loginUser($stranger);
+            foreach (['messages', 'chat'] as $page) {
+                $this->client->request('GET', $this->url($room, $page));
+                self::assertResponseStatusCodeSame(403);
+            }
+            $this->post($this->url($room, 'chat'), ['text' => 'я тут'], 'chat', ajax: true);
+            self::assertResponseStatusCodeSame(403);
+        }
+        self::assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM message'));
     }
 
-    /** Має бути: текст вставляється в сторінку через textContent, а не innerHTML. */
-    #[Group('legacy-defect')]
-    public function testDefectMessageTextIsInsertedAsHtml(): void
+    public function testPlayerLosesAccessAfterLeaving(): void
+    {
+        $guest = $this->user('guest');
+        $room = $this->room($this->user('owner'), others: [$guest]);
+        $this->client->loginUser($guest);
+
+        $this->client->request('GET', $this->url($room, 'messages'));
+        self::assertResponseIsSuccessful();
+        $this->post($this->url($room, 'leave'), [], 'room');
+        $this->client->request('GET', $this->url($room, 'messages'));
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    /** Самі дані віддаються як є, тому сторінки не повинні вставляти їх через innerHTML. */
+    public function testPagesNeverInsertDataAsHtml(): void
     {
         $owner = $this->user('owner');
         $room = $this->room($owner);
-        $this->message($room, $owner, '<img src=x onerror=alert(1)>');
         $this->client->loginUser($owner);
 
-        $this->client->request('GET', $this->url($room, 'messages'));
-        self::assertSame('<img src=x onerror=alert(1)>', $this->json()['messages'][0]['text']);
-
-        $this->client->request('GET', $this->url($room, 'chat'));
-        $page = $this->client->getResponse()->getContent();
-        self::assertStringContainsString('box.innerHTML +=', $page);
-        self::assertStringContainsString('${m.text}', $page);
+        foreach (['/rooms', $this->url($room, 'chat')] as $page) {
+            $this->client->request('GET', $page);
+            self::assertStringNotContainsString('innerHTML', $this->client->getResponse()->getContent());
+        }
     }
 
     private function url(GameRoom $room, string $action): string

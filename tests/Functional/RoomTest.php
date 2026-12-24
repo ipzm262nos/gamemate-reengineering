@@ -14,7 +14,8 @@ class RoomTest extends AppTestCase
         $owner = $this->user('owner');
         $game = $this->game();
 
-        $this->client->loginUser($owner)->request('POST', '/rooms/create', ['game_id' => $game->getId(), 'maxPlayers' => 3]);
+        $this->client->loginUser($owner);
+        $this->post('/rooms/create', ['game_id' => $game->getId(), 'maxPlayers' => 3], 'room');
 
         $room = $this->em()->getRepository(GameRoom::class)->findOneBy([]);
         self::assertResponseRedirects('/rooms/'.$room->getId().'/chat');
@@ -31,8 +32,8 @@ class RoomTest extends AppTestCase
     {
         $game = $this->game();
 
-        $this->client->loginUser($this->user('owner'))
-            ->request('POST', '/rooms/create', ['game_id' => $game->getId(), 'maxPlayers' => $max]);
+        $this->client->loginUser($this->user('owner'));
+        $this->post('/rooms/create', ['game_id' => $game->getId(), 'maxPlayers' => $max], 'room');
 
         self::assertSame($expectedRooms, (int) $this->scalar('SELECT COUNT(*) FROM game_room'));
     }
@@ -47,24 +48,39 @@ class RoomTest extends AppTestCase
 
     public function testRoomForUnknownGameIsNotCreated(): void
     {
-        $this->client->loginUser($this->user('owner'))
-            ->request('POST', '/rooms/create', ['game_id' => 999999, 'maxPlayers' => 4]);
+        $this->client->loginUser($this->user('owner'));
+        $this->post('/rooms/create', ['game_id' => 999999, 'maxPlayers' => 4], 'room');
 
         self::assertResponseRedirects('/rooms/create');
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM game_room'));
     }
 
-    /** Має бути: вступ лише через POST із CSRF-токеном. Зараз це звичайне посилання. */
-    #[Group('legacy-defect')]
-    public function testDefectPlayerJoinsByGetRequest(): void
+    public function testPlayerJoinsFromLobbyAndLeavesFromChat(): void
     {
         $room = $this->room($this->user('owner'));
+        $url = '/rooms/'.$room->getId();
+        $this->client->loginUser($this->user('guest'));
 
-        $this->client->loginUser($this->user('guest'))->request('GET', '/rooms/'.$room->getId().'/join');
-
-        self::assertResponseRedirects('/rooms/'.$room->getId().'/chat');
+        $this->client->submit($this->client->request('GET', '/rooms')->filter("#rooms-container form[action='$url/join']")->form());
+        self::assertResponseRedirects($url.'/chat');
         self::assertSame(2, $this->participants($room));
         self::assertSame('guest приєднався 👋', $this->scalar('SELECT text FROM message'));
+
+        $this->client->submit($this->client->followRedirect()->filter("form[action='$url/leave']")->form());
+        self::assertResponseRedirects('/rooms');
+        self::assertSame(1, $this->participants($room));
+    }
+
+    public function testLinkCannotJoinOrLeave(): void
+    {
+        $room = $this->room($this->user('owner'));
+        $this->client->loginUser($this->user('guest'));
+
+        foreach (['join', 'leave'] as $action) {
+            $this->client->request('GET', '/rooms/'.$room->getId().'/'.$action);
+            self::assertResponseStatusCodeSame(405);
+        }
+        self::assertSame(1, $this->participants($room));
     }
 
     public function testJoiningTwiceChangesNothing(): void
@@ -72,7 +88,8 @@ class RoomTest extends AppTestCase
         $guest = $this->user('guest');
         $room = $this->room($this->user('owner'), others: [$guest]);
 
-        $this->client->loginUser($guest)->request('GET', '/rooms/'.$room->getId().'/join');
+        $this->client->loginUser($guest);
+        $this->post('/rooms/'.$room->getId().'/join', [], 'room');
 
         self::assertResponseRedirects('/rooms/'.$room->getId().'/chat');
         self::assertSame(2, $this->participants($room));
@@ -83,21 +100,22 @@ class RoomTest extends AppTestCase
     {
         $room = $this->room($this->user('owner'), 2, [$this->user('second')]);
 
-        $this->client->loginUser($this->user('third'))->request('GET', '/rooms/'.$room->getId().'/join');
+        $this->client->loginUser($this->user('third'));
+        $this->post('/rooms/'.$room->getId().'/join', [], 'room');
 
         self::assertResponseRedirects('/rooms');
         self::assertSame(2, $this->participants($room));
     }
 
-    /** Має бути: закрита кімната не приймає учасників. */
-    #[Group('legacy-defect')]
-    public function testDefectClosedRoomCanBeJoined(): void
+    public function testClosedRoomCannotBeJoined(): void
     {
         $room = $this->room($this->user('owner'), status: GameRoom::STATUS_CLOSED);
 
-        $this->client->loginUser($this->user('guest'))->request('GET', '/rooms/'.$room->getId().'/join');
+        $this->client->loginUser($this->user('guest'));
+        $this->post('/rooms/'.$room->getId().'/join', [], 'room');
 
-        self::assertSame(2, $this->participants($room));
+        self::assertResponseRedirects('/rooms');
+        self::assertSame(1, $this->participants($room));
     }
 
     public function testGuestLeavingKeepsRoomOpen(): void
@@ -105,7 +123,8 @@ class RoomTest extends AppTestCase
         $guest = $this->user('guest');
         $room = $this->room($this->user('owner'), others: [$guest]);
 
-        $this->client->loginUser($guest)->request('GET', '/rooms/'.$room->getId().'/leave');
+        $this->client->loginUser($guest);
+        $this->post('/rooms/'.$room->getId().'/leave', [], 'room');
 
         self::assertResponseRedirects('/rooms');
         self::assertSame(1, $this->participants($room));
@@ -117,7 +136,8 @@ class RoomTest extends AppTestCase
         $owner = $this->user('owner');
         $room = $this->room($owner, others: [$this->user('guest')]);
 
-        $this->client->loginUser($owner)->request('GET', '/rooms/'.$room->getId().'/leave');
+        $this->client->loginUser($owner);
+        $this->post('/rooms/'.$room->getId().'/leave', [], 'room');
 
         self::assertSame('closed', $this->scalar('SELECT status FROM game_room'));
         self::assertSame(1, $this->participants($room));
@@ -130,8 +150,8 @@ class RoomTest extends AppTestCase
         $this->room($owner, status: GameRoom::STATUS_CLOSED, game: $this->game('Valorant'));
 
         $this->client->loginUser($owner)->request('GET', '/rooms');
-        self::assertSelectorCount(1, '.room-card');
-        self::assertSelectorTextContains('.room-card h3', 'Dota 2');
+        self::assertSelectorCount(1, '#rooms-container .room-card');
+        self::assertSelectorTextContains('#rooms-container .room-card h3', 'Dota 2');
 
         $this->client->request('GET', '/api/rooms/data');
         $rooms = $this->json();

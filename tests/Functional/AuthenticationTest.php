@@ -64,16 +64,16 @@ class AuthenticationTest extends AppTestCase
         self::assertStringContainsString('заблоковано', $this->client->getResponse()->getContent());
     }
 
-    /** Має бути: сесія заблокованого користувача припиняється одразу. */
-    #[Group('legacy-defect')]
-    public function testDefectBlockedUserKeepsWorkingInOpenSession(): void
+    public function testBlockingEndsOpenSessionImmediately(): void
     {
         $this->client->loginUser($this->user('player'));
+        $this->client->request('GET', '/rooms');
+        self::assertResponseIsSuccessful();
         $this->em()->getConnection()->executeStatement('UPDATE users SET blocked = 1');
 
         $this->client->request('GET', '/rooms');
 
-        self::assertResponseIsSuccessful();
+        self::assertResponseRedirects('http://localhost/login');
     }
 
     /** Має бути: помилка валідації, запис не створюється. */
@@ -96,7 +96,8 @@ class AuthenticationTest extends AppTestCase
 
     private function register(string $email, string $username, string $password): void
     {
-        $this->client->request('POST', '/register', compact('email', 'username', 'password'));
+        $form = $this->client->request('GET', '/register')->filter('form')->form();
+        $this->client->submit($form, compact('email', 'username', 'password'));
     }
 
     private function logIn(string $email, string $password): void

@@ -108,4 +108,4 @@ INSERT INTO game_room (id, room_code, max_players, status, game_id, owner_id) VA
 INSERT INTO game_room_user VALUES (1, 1), (2, 1);
 INSERT INTO chat VALUES (1, 1), (2, 2);
 INSERT INTO message (id, text, created_at, author_id, chat_id) VALUES (1, 'ok', '2026-01-01 10:00:00', 1, 1), (2, 'orphan', '2026-01-01 10:00:00', 1, 2);
-INSERT INTO review (id, text, score, status, author_id, target_id, moderated_by_id) VALUES (1, 'ok', 5, 'approved', 1, 2, 99), (2, 'orphan', 5, 'approved', 99, 2, NULL);
+INSERT INTO review (id, text, score, status, author_id, target_id, moderated_by_id) VALUES (1, 'ok', 5, 'approved', 1, 2, 99), (2, 'orphan', 5, 'approved', 99, 2, NULL), (3, 'repeat', 3, 'approved', 1, 2, NULL), (4, 'repeat', 4, 'approved', 1, 2, NULL), (5, 'newest', 2, 'approved', 1, 2, 99);

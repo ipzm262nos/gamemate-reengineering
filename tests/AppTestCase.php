@@ -108,6 +108,19 @@ abstract class AppTestCase extends WebTestCase
             ->setScore($score)->setText('Відгук')->setStatus($status));
     }
 
+    /** POST із дійсним CSRF-токеном; користувач уже має бути залогінений через loginUser(). */
+    protected function post(string $url, array $data, string $tokenId, bool $ajax = false): void
+    {
+        $session = static::getContainer()->get('session.factory')->createSession();
+        $session->setId($this->client->getCookieJar()->get($session->getName())->getValue());
+        $session->start();
+        $session->set('_csrf/'.$tokenId, 'test-token');
+        $session->save();
+
+        $server = $ajax ? ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'] : [];
+        $this->client->request('POST', $url, $data + ['_token' => 'test-token'], server: $server);
+    }
+
     protected function json(): array
     {
         return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);

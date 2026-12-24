@@ -57,8 +57,9 @@ class LegacyUpgradeTest extends KernelTestCase
         yield ['game_room_user', 'game_room_id', [1]];
         yield ['chat', 'id', [1]];
         yield ['message', 'id', [1]];
-        yield ['review', 'id', [1]];
+        yield ['review', 'id', [5]];
         yield ['review', 'moderated_by_id', [null]];
+        yield ['users', 'rating', [2, 5]];
     }
 
     public function testSchemaIsInnoDbWithForeignKeys(): void
@@ -70,7 +71,7 @@ class LegacyUpgradeTest extends KernelTestCase
     public function testOnlyNewMigrationsAreRegistered(): void
     {
         self::assertSame(
-            ['DoctrineMigrations\Version20261224120000', 'DoctrineMigrations\Version20261224120100'],
+            ['DoctrineMigrations\Version20261224120000', 'DoctrineMigrations\Version20261224120100', 'DoctrineMigrations\Version20261224130000'],
             self::$db->fetchFirstColumn('SELECT version FROM doctrine_migration_versions ORDER BY version'),
         );
     }
