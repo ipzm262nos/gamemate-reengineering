@@ -2,8 +2,8 @@
 
 namespace App\Service;
 
-use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
 use App\Repository\GameRoomRepository;
 use App\Repository\ReviewRepository;
 
@@ -24,7 +24,7 @@ class ReviewPolicy
 
         // Відхилений відгук можна написати наново
         $existing = $this->reviews->findOneBy(['author' => $author, 'target' => $target]);
-        if ($existing && $existing->getStatus() !== Review::STATUS_REJECTED) {
+        if ($existing && $existing->getStatus() !== ReviewStatus::Rejected) {
             return 'Ви вже залишили відгук про цього гравця.';
         }
 

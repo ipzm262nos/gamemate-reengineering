@@ -2,11 +2,15 @@
 
 namespace App\Repository;
 
+use App\Entity\GameRoom;
 use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/** @extends ServiceEntityRepository<User> */
 class UserRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
@@ -14,10 +18,20 @@ class UserRepository extends ServiceEntityRepository
         parent::__construct($registry, User::class);
     }
 
-    public function findActiveUsers(): array
+    /** @return User[] */
+    public function findAllWithProfiles(): array
     {
-        return $this->createQueryBuilder('u')
-            ->where('u.isBlocked = false')
+        return $this->withProfile()->orderBy('u.id')->getQuery()->getResult();
+    }
+
+    /** @return User[] */
+    public function findParticipants(GameRoom $room): array
+    {
+        return $this->withProfile()
+            ->innerJoin(GameRoom::class, 'r', 'WITH', 'u MEMBER OF r.participants')
+            ->where('r = :room')
+            ->setParameter('room', $room)
+            ->orderBy('u.id')
             ->getQuery()
             ->getResult();
     }
@@ -35,8 +49,13 @@ class UserRepository extends ServiceEntityRepository
             ->where('r.author = :author')
             ->andWhere('r.status = :status')
             ->setParameter('author', $author)
-            ->setParameter('status', Review::STATUS_APPROVED)
+            ->setParameter('status', ReviewStatus::Approved)
             ->getQuery()
             ->getResult();
+    }
+
+    private function withProfile(): QueryBuilder
+    {
+        return $this->createQueryBuilder('u')->leftJoin('u.profile', 'p')->addSelect('p');
     }
 }

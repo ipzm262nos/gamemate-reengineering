@@ -4,8 +4,10 @@ namespace App\Repository;
 
 use App\Entity\Game;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/** @extends ServiceEntityRepository<Game> */
 class GameRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
@@ -13,13 +15,23 @@ class GameRepository extends ServiceEntityRepository
         parent::__construct($registry, Game::class);
     }
 
-    public function findByGenreId(int $genreId): array
+    /** Ігри разом із жанрами одним запитом. */
+    public function createCatalogQuery(): QueryBuilder
     {
         return $this->createQueryBuilder('g')
-            ->innerJoin('g.genres', 'genre')
-            ->where('genre.id = :id')
-            ->setParameter('id', $genreId)
-            ->getQuery()
-            ->getResult();
+            ->leftJoin('g.genres', 'genre')
+            ->addSelect('genre')
+            ->orderBy('g.id');
+    }
+
+    /** @return Game[] */
+    public function findForCatalog(?int $genreId = null): array
+    {
+        $query = $this->createCatalogQuery();
+        if ($genreId !== null) {
+            $query->innerJoin('g.genres', 'filter', 'WITH', 'filter.id = :genre')->setParameter('genre', $genreId);
+        }
+
+        return $query->getQuery()->getResult();
     }
 }

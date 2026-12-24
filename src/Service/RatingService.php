@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
 use Doctrine\ORM\EntityManagerInterface;
 
 class RatingService
@@ -20,7 +21,7 @@ class RatingService
             ->where('r.target = :target')
             ->andWhere('r.status = :status')
             ->setParameter('target', $target)
-            ->setParameter('status', Review::STATUS_APPROVED)
+            ->setParameter('status', ReviewStatus::Approved)
             ->getQuery()
             ->getSingleScalarResult();
 
