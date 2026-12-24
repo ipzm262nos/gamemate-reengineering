@@ -1,7 +1,10 @@
 <?php
 
 use App\Kernel;
-use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\DBAL\DriverManager;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Dotenv\Dotenv;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -21,26 +24,31 @@ if (!is_dir($markerDir)) {
 }
 file_put_contents($markerDir.'/.rooms_cleared', date('c'));
 
-// Чиста тестова база на кожен запуск. Схема береться з мапінгу, бо старі міграції не розгортаються з нуля.
+// Чиста тестова база на кожен запуск. Створюється міграціями, тож тести перевіряють і їх.
 (static function (): void {
     $kernel = new Kernel('test', true);
     $kernel->boot();
-    $em = $kernel->getContainer()->get('doctrine')->getManager();
 
-    $params = $em->getConnection()->getParams();
+    $params = $kernel->getContainer()->get('doctrine')->getConnection()->getParams();
     $dbName = $params['dbname'];
     if (!str_contains($dbName, '_test')) {
         throw new RuntimeException("Відмова: «{$dbName}» не схожа на тестову базу.");
     }
 
     unset($params['dbname'], $params['dbname_suffix'], $params['url']);
-    $server = Doctrine\DBAL\DriverManager::getConnection($params);
-    $server->executeStatement("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4");
+    $server = DriverManager::getConnection($params);
+    $server->executeStatement("DROP DATABASE IF EXISTS `{$dbName}`");
+    $server->executeStatement("CREATE DATABASE `{$dbName}` CHARACTER SET utf8mb4");
     $server->close();
 
-    $tool = new SchemaTool($em);
-    $tool->dropDatabase();
-    $tool->createSchema($em->getMetadataFactory()->getAllMetadata());
+    $app = new Application($kernel);
+    $app->setAutoExit(false);
+    $output = new BufferedOutput();
+    $input = new ArrayInput(['command' => 'doctrine:migrations:migrate']);
+    $input->setInteractive(false);
+    if ($app->run($input, $output) !== 0) {
+        throw new RuntimeException("Міграції не виконалися:\n".$output->fetch());
+    }
     $kernel->shutdown();
 })();
 restore_exception_handler();

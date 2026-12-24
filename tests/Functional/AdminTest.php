@@ -3,6 +3,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Game;
+use App\Entity\Review;
 use App\Entity\User;
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\Group;
@@ -48,18 +49,63 @@ class AdminTest extends AppTestCase
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM users WHERE id = ?', [$id]));
     }
 
-    /** Має бути: видалення (або анонімізація) працює і для активних гравців. На MyISAM лишаються «осиротілі» кімнати. */
-    #[Group('legacy-defect')]
-    public function testDefectDeletingRoomOwnerCausesServerError(): void
+    public function testDeletingUserRemovesHisDataAndRecalculatesRatings(): void
     {
         $owner = $this->user('owner');
-        $this->room($owner);
+        $guest = $this->user('guest');
+        $foreignRoom = $this->room($guest, others: [$owner]);
+        $this->message($foreignRoom, $owner, 'моє');
+        $this->message($foreignRoom, $guest, 'чуже');
+        $ownRoom = $this->room($owner, others: [$guest]);
+        $this->message($ownRoom, $guest, 'у кімнаті власника');
+        $this->review($owner, $guest, 1, Review::STATUS_APPROVED);
+        $other = $this->review($this->user('other'), $guest, 4, Review::STATUS_APPROVED);
+        $other->setModeratedBy($owner);
+        $this->em()->flush();
+        $this->em()->getConnection()->executeStatement('UPDATE users SET rating = 2.5 WHERE id = ?', [$guest->getId()]);
         $this->client->loginUser($this->admin());
 
         $this->client->submit($this->deleteForm('/admin/users', '/admin/user/'.$owner->getId().'/delete'));
 
-        self::assertResponseStatusCodeSame(500);
-        self::assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM users WHERE id = ?', [$owner->getId()]));
+        self::assertResponseRedirects('/admin/users');
+        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM users WHERE id = ?', [$owner->getId()]));
+        self::assertSame([$foreignRoom->getId()], $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM game_room'));
+        self::assertSame(['чуже'], $this->em()->getConnection()->fetchFirstColumn('SELECT text FROM message'));
+        self::assertSame([$other->getId()], $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM review'));
+        self::assertNull($this->scalar('SELECT moderated_by_id FROM review'));
+        self::assertSame(4.0, (float) $this->scalar('SELECT rating FROM users WHERE id = ?', [$guest->getId()]));
+    }
+
+    public function testGameWithOpenRoomCannotBeDeleted(): void
+    {
+        $game = $this->game();
+        $room = $this->room($this->user('owner'), game: $game);
+        $action = '/admin/games/'.$game->getId().'/delete';
+        $this->client->loginUser($this->admin());
+
+        $this->client->submit($this->deleteForm('/admin/games', $action));
+        self::assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM game'));
+        $this->client->followRedirect();
+        self::assertStringContainsString('поки для неї є відкриті кімнати', $this->client->getResponse()->getContent());
+
+        $this->em()->getConnection()->executeStatement("UPDATE game_room SET status = 'closed' WHERE id = ?", [$room->getId()]);
+        $this->client->submit($this->deleteForm('/admin/games', $action));
+        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM game'));
+        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM game_room'));
+    }
+
+    public function testAdminCannotGiveTakenUsername(): void
+    {
+        $id = $this->user('player')->getId();
+        $this->user('taken');
+        $this->client->loginUser($this->admin());
+
+        $this->client->request('POST', "/admin/user/$id/edit", ['username' => 'taken']);
+
+        self::assertResponseRedirects("/admin/user/$id/edit");
+        $this->client->followRedirect();
+        self::assertStringContainsString('вже зайнятий', $this->client->getResponse()->getContent());
+        self::assertSame('player', $this->scalar('SELECT username FROM users WHERE id = ?', [$id]));
     }
 
     /** Має бути: запит без CSRF-токена відхиляється, а ролі беруться лише з дозволеного списку. */
