@@ -13,6 +13,10 @@ final class LobbyRoom
         public readonly int $maxPlayers,
         public readonly string $gameTitle,
         public readonly string $gameGenre,
+        public readonly string $ownerName,
+        public readonly ?string $skillLevel,
+        public readonly ?string $description,
+        public readonly bool $isMember,
     ) {
         $this->isFull = $currentPlayers >= $maxPlayers;
     }

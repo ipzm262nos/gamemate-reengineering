@@ -3,11 +3,14 @@
 namespace App\Form;
 
 use App\Entity\Game;
+use App\Enum\SkillLevel;
 use App\Form\Data\RoomData;
 use App\Repository\GameRepository;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -27,7 +30,15 @@ class RoomType extends AppFormType
             ->add('maxPlayers', IntegerType::class, [
                 'attr' => ['min' => 2, 'max' => 10],
                 'invalid_message' => 'Вкажіть кількість гравців числом.',
-            ]);
+            ])
+            ->add('skillLevel', EnumType::class, [
+                'class' => SkillLevel::class,
+                'choice_label' => 'value',
+                'required' => false,
+                'placeholder' => 'Будь-який рівень',
+                'invalid_message' => 'Оберіть рівень гри зі списку.',
+            ])
+            ->add('description', TextType::class, ['required' => false, 'attr' => ['maxlength' => 200]]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

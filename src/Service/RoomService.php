@@ -6,6 +6,7 @@ use App\Entity\Chat;
 use App\Entity\Game;
 use App\Entity\GameRoom;
 use App\Entity\User;
+use App\Enum\SkillLevel;
 use App\Exception\DomainRuleException;
 use App\Repository\GameRoomRepository;
 use Doctrine\DBAL\LockMode;
@@ -20,11 +21,13 @@ class RoomService
         private readonly GameRoomRepository $rooms,
     ) {}
 
-    public function create(User $owner, Game $game, int $maxPlayers): GameRoom
+    public function create(User $owner, Game $game, int $maxPlayers, ?SkillLevel $skillLevel = null, ?string $description = null): GameRoom
     {
         $room = (new GameRoom())
             ->setRoomCode(strtoupper(bin2hex(random_bytes(3))))
             ->setMaxPlayers($maxPlayers)
+            ->setSkillLevel($skillLevel)
+            ->setDescription($description)
             ->setGame($game)
             ->setOwner($owner)
             ->addParticipant($owner)

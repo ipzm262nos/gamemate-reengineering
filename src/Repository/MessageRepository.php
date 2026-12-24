@@ -16,20 +16,21 @@ class MessageRepository extends ServiceEntityRepository
     }
 
     /**
-     * Повідомлення кімнати з авторами та їхніми профілями одним запитом.
+     * Повідомлення кімнати, новіші за вказане, з авторами та їхніми профілями одним запитом.
      *
      * @return Message[]
      */
-    public function findByRoom(GameRoom $room): array
+    public function findByRoom(GameRoom $room, int $afterId = 0): array
     {
         return $this->createQueryBuilder('m')
             ->innerJoin('m.author', 'a')
             ->leftJoin('a.profile', 'p')
             ->addSelect('a', 'p')
             ->where('m.chat = :chat')
+            ->andWhere('m.id > :after')
             ->setParameter('chat', $room->getChat())
-            ->orderBy('m.createdAt')
-            ->addOrderBy('m.id')
+            ->setParameter('after', $afterId)
+            ->orderBy('m.id')
             ->getQuery()
             ->getResult();
     }

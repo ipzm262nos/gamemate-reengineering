@@ -41,6 +41,25 @@ class ReviewRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * Хто з гравців має хоча б один схвалений відгук.
+     *
+     * @param list<int> $playerIds
+     *
+     * @return list<int>
+     */
+    public function findRatedPlayerIds(array $playerIds): array
+    {
+        return $playerIds === [] ? [] : array_map(intval(...), $this->createQueryBuilder('r')
+            ->select('DISTINCT IDENTITY(r.target)')
+            ->where('r.target IN (:players)')
+            ->andWhere('r.status = :status')
+            ->setParameter('players', $playerIds)
+            ->setParameter('status', ReviewStatus::Approved)
+            ->getQuery()
+            ->getSingleColumnResult());
+    }
+
     private function withPlayers(): QueryBuilder
     {
         return $this->createQueryBuilder('r')

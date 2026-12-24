@@ -8,6 +8,7 @@ use App\Entity\GameRoom;
 use App\Entity\Message;
 use App\Entity\User;
 use App\Enum\RoomStatus;
+use App\Form\Data\LobbyFilterData;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -22,18 +23,42 @@ class GameRoomRepository extends ServiceEntityRepository
     /**
      * Відкриті кімнати, нові спочатку. Завжди два запити, скільки б кімнат не було.
      *
+     * @param bool|null $member true: лише кімнати гравця, false: лише чужі, null: усі
+     *
      * @return LobbyRoom[]
      */
-    public function findForLobby(): array
+    public function findForLobby(User $viewer, ?LobbyFilterData $filter = null, ?bool $member = null, ?int $limit = null): array
     {
-        $rows = $this->createQueryBuilder('r')
-            ->select('r.id, r.maxPlayers, SIZE(r.participants) AS players, g.id AS gameId, g.title')
+        $query = $this->createQueryBuilder('r')
+            ->select('r.id, r.maxPlayers, r.skillLevel, r.description, SIZE(r.participants) AS players, g.id AS gameId, g.title')
+            ->addSelect('COALESCE(ownerProfile.nickname, owner.username) AS ownerName')
+            ->addSelect('CASE WHEN :viewer MEMBER OF r.participants THEN 1 ELSE 0 END AS isMember')
             ->innerJoin('r.game', 'g')
+            ->innerJoin('r.owner', 'owner')
+            ->leftJoin('owner.profile', 'ownerProfile')
             ->where('r.status = :status')
             ->setParameter('status', RoomStatus::Open)
+            ->setParameter('viewer', $viewer)
             ->orderBy('r.id', 'DESC')
-            ->getQuery()
-            ->getArrayResult();
+            ->setMaxResults($limit);
+        if ($member !== null) {
+            $query->andWhere($member ? ':viewer MEMBER OF r.participants' : ':viewer NOT MEMBER OF r.participants');
+        }
+        if ($filter?->game) {
+            $query->andWhere('g = :game')->setParameter('game', $filter->game);
+        }
+        if ($filter?->genre) {
+            $query->andWhere(':genre MEMBER OF g.genres')->setParameter('genre', $filter->genre);
+        }
+        if ($filter?->skill) {
+            // Кімната без рівня відкрита для всіх, тож підходить під будь-який фільтр
+            $query->andWhere('r.skillLevel = :skill OR r.skillLevel IS NULL')->setParameter('skill', $filter->skill);
+        }
+        if ($filter?->free) {
+            $query->andWhere('SIZE(r.participants) < r.maxPlayers');
+        }
+
+        $rows = $query->getQuery()->getArrayResult();
         if ($rows === []) {
             return [];
         }
@@ -58,7 +83,36 @@ class GameRoomRepository extends ServiceEntityRepository
             $row['maxPlayers'],
             $row['title'],
             implode(', ', $genres[$row['gameId']] ?? []) ?: Game::NO_GENRE,
+            $row['ownerName'],
+            $row['skillLevel']?->value,
+            $row['description'],
+            (bool) $row['isMember'],
         ), $rows);
+    }
+
+    /**
+     * Найновіша кімната кожного власника, куди гравець ще може вступити.
+     *
+     * @param list<int> $ownerIds
+     *
+     * @return array<int, int> id власника => id кімнати
+     */
+    public function findJoinableByOwners(array $ownerIds, User $viewer): array
+    {
+        $rows = $ownerIds === [] ? [] : $this->createQueryBuilder('r')
+            ->select('IDENTITY(r.owner) AS ownerId, MAX(r.id) AS roomId')
+            ->where('r.owner IN (:owners)')
+            ->andWhere('r.status = :status')
+            ->andWhere('SIZE(r.participants) < r.maxPlayers')
+            ->andWhere(':viewer NOT MEMBER OF r.participants')
+            ->groupBy('r.owner')
+            ->setParameter('owners', $ownerIds)
+            ->setParameter('status', RoomStatus::Open)
+            ->setParameter('viewer', $viewer)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(intval(...), array_column($rows, 'roomId', 'ownerId'));
     }
 
     /**
