@@ -35,7 +35,7 @@
                 <form id="chat-form" class="mt-4 flex gap-2">
                     <input id="msg-input"
                            class="flex-1 bg-slate-800/50 border border-slate-700 p-4 rounded-2xl outline-none text-white focus:ring-2 focus:ring-indigo-500 transition-all placeholder:text-slate-600"
-                           placeholder="Напишіть щось..." required autocomplete="off">
+                           placeholder="Напишіть щось..." maxlength="{{ maxLength }}" required autocomplete="off">
                     <button type="submit" class="btn-primary px-8 rounded-2xl font-bold shadow-lg">
                         🚀
                     </button>
@@ -124,12 +124,13 @@
             const text = input.value.trim();
             if (!text) return;
 
-            input.value = '';
-            await fetch(`/rooms/${roomId}/chat`, {
+            const res = await fetch(`/rooms/${roomId}/chat`, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest'},
                 body: new URLSearchParams({text, _token: {{ csrf_token('chat')|json_encode|raw }}})
             });
+            // Невдале повідомлення лишається в полі, щоб його не довелося писати заново
+            if (res.ok) input.value = '';
             update();
         };
     </script>

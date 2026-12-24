@@ -24,9 +24,9 @@
             {% for room in rooms %}
                 {{ include('room/_card.html.twig', {
                     id: room.id,
-                    title: room.game.title,
-                    genres: room.game.genres|map(g => g.title)|join(', ') ?: 'Без жанру',
-                    players: room.participants|length,
+                    title: room.gameTitle,
+                    genres: room.gameGenre,
+                    players: room.currentPlayers,
                     maxPlayers: room.maxPlayers
                 }, with_context = false) }}
             {% else %}
@@ -83,7 +83,8 @@
                     }
                 });
 
-                rooms.forEach(r => {
+                // Сервер віддає нові кімнати першими, а prepend() перевертає порядок
+                rooms.reverse().forEach(r => {
                     let card = container.querySelector(`.room-card[data-id="${Number(r.id)}"]`);
                     if (!card) {
                         document.getElementById('no-rooms-msg')?.remove();

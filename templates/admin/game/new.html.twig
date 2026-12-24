@@ -13,22 +13,21 @@
         <div class="card border border-indigo-500/30 bg-slate-900/50 shadow-2xl">
             <h1 class="text-2xl font-bold mb-6 text-white text-center">➕ Нова гра</h1>
 
-            <form method="post" class="space-y-6">
-                <input type="hidden" name="_token" value="{{ csrf_token('admin_game') }}">
+            {{ form_start(form, {attr: {class: 'space-y-6'}}) }}
+                {{ form_errors(form) }}
                 <div>
                     <label class="block text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Назва гри</label>
-                    <input type="text" name="title" required placeholder="Наприклад: Cyberpunk 2077"
-                           class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                    {{ form_widget(form.title, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all', placeholder: 'Наприклад: Cyberpunk 2077'}}) }}
+                    {{ form_errors(form.title) }}
                 </div>
 
                 <div>
                     <label class="block text-[10px] uppercase font-black text-slate-500 mb-2 tracking-widest">Жанри (виберіть декілька)</label>
                     <div class="grid grid-cols-2 gap-2 bg-slate-800/50 p-4 rounded-xl border border-slate-700 max-h-48 overflow-y-auto custom-scrollbar">
-                        {% for genre in genres %}
-                            <label class="flex items-center space-x-3 p-2 hover:bg-slate-700/50 rounded-lg cursor-pointer transition-colors group">
-                                <input type="checkbox" name="genres[]" value="{{ genre.id }}"
-                                       class="w-4 h-4 rounded border-slate-600 text-indigo-600 focus:ring-indigo-500 bg-slate-900">
-                                <span class="text-sm text-slate-300 group-hover:text-white transition-colors">{{ genre.title }}</span>
+                        {% for genre in form.genres %}
+                            <label class="flex items-center space-x-3 p-2 hover:bg-slate-700/50 rounded-lg cursor-pointer">
+                                {{ form_widget(genre, {attr: {class: 'w-4 h-4 rounded border-slate-600 text-indigo-600'}}) }}
+                                <span class="text-sm text-slate-300">{{ genre.vars.label }}</span>
                             </label>
                         {% endfor %}
                     </div>
@@ -37,7 +36,7 @@
                 <button type="submit" class="btn-primary w-full py-4 font-bold rounded-xl shadow-lg shadow-indigo-500/20 active:scale-95 transition-transform text-white text-xs uppercase tracking-widest">
                     Створити гру
                 </button>
-            </form>
+            {{ form_end(form) }}
         </div>
     </div>
 

@@ -13,40 +13,34 @@
         <div class="card border border-slate-800 bg-slate-900/50 p-8 shadow-2xl">
             <h2 class="text-2xl font-black text-white mb-8">Налаштування користувача</h2>
 
-            {% for message in app.flashes('error') %}
-                <div class="bg-red-500/10 border border-red-500/50 text-red-400 p-4 rounded-xl mb-6">{{ message }}</div>
-            {% endfor %}
-
-            <form method="post" class="space-y-8">
-                <input type="hidden" name="_token" value="{{ csrf_token('admin_user') }}">
+            {{ form_start(form, {attr: {class: 'space-y-8'}}) }}
+                {{ form_errors(form) }}
                 <div>
                     <label class="block text-[10px] uppercase font-black text-slate-500 mb-2">Ім'я користувача</label>
-                    <input type="text" name="username" value="{{ user.username }}" class="w-full bg-slate-800 border border-slate-700 p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                    {{ form_widget(form.username, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all'}}) }}
+                    {{ form_errors(form.username) }}
                 </div>
 
                 <div>
                     <label class="block text-[10px] uppercase font-black text-slate-500 mb-4 tracking-widest">Ролі доступу</label>
                     <div class="grid grid-cols-1 gap-3">
-                        <label class="flex items-center gap-3 p-4 bg-slate-800/50 rounded-xl border border-slate-700 cursor-pointer hover:border-indigo-500/50 transition-all">
-                            <input type="checkbox" name="roles[]" value="ROLE_MODERATOR" {% if 'ROLE_MODERATOR' in user.roles %}checked{% endif %} class="w-5 h-5 rounded border-slate-600 bg-slate-900 text-indigo-600">
-                            <div>
-                                <p class="text-sm font-bold text-white leading-none">ROLE_MODERATOR</p>
-                                <p class="text-[10px] text-slate-500 mt-1 italic">Модерація відгуків</p>
-                            </div>
-                        </label>
-                        <label class="flex items-center gap-3 p-4 bg-slate-800/50 rounded-xl border border-slate-700 cursor-pointer hover:border-red-500/50 transition-all">
-                            <input type="checkbox" name="roles[]" value="ROLE_ADMIN" {% if 'ROLE_ADMIN' in user.roles %}checked{% endif %} class="w-5 h-5 rounded border-slate-600 bg-slate-900 text-red-600">
-                            <div>
-                                <p class="text-sm font-bold text-white leading-none">ROLE_ADMIN</p>
-                                <p class="text-[10px] text-slate-500 mt-1 italic">Адміністратор системи</p>
-                            </div>
-                        </label>
+                        {% set descriptions = {ROLE_MODERATOR: 'Модерація відгуків', ROLE_ADMIN: 'Адміністратор системи'} %}
+                        {% for role in form.roles %}
+                            <label class="flex items-center gap-3 p-4 bg-slate-800/50 rounded-xl border border-slate-700 cursor-pointer hover:border-indigo-500/50 transition-all">
+                                {{ form_widget(role, {attr: {class: 'w-5 h-5 rounded border-slate-600 bg-slate-900 text-indigo-600'}}) }}
+                                <div>
+                                    <p class="text-sm font-bold text-white leading-none">{{ role.vars.value }}</p>
+                                    <p class="text-[10px] text-slate-500 mt-1 italic">{{ descriptions[role.vars.value] }}</p>
+                                </div>
+                            </label>
+                        {% endfor %}
+                        {{ form_errors(form.roles) }}
                     </div>
                 </div>
 
                 <div class="pt-6 border-t border-slate-800">
                     <label class="flex items-center gap-4 bg-red-500/5 p-4 rounded-xl border border-red-500/10 cursor-pointer group">
-                        <input type="checkbox" name="blocked" {% if user.blocked %}checked{% endif %} class="w-6 h-6 rounded-lg border-red-900 bg-slate-900 text-red-600 focus:ring-red-500">
+                        {{ form_widget(form.blocked, {attr: {class: 'w-6 h-6 rounded-lg border-red-900 bg-slate-900 text-red-600 focus:ring-red-500'}}) }}
                         <div>
                             <span class="text-sm font-bold text-red-500 uppercase tracking-widest group-hover:text-red-400 transition-colors">БЛОКУВАННЯ АКАУНТУ</span>
                             <p class="text-[10px] text-slate-600 mt-0.5">Користувач не зможе зайти на сайт</p>
@@ -57,7 +51,7 @@
                 <button type="submit" class="btn-primary w-full py-4 font-bold rounded-xl text-white uppercase text-xs tracking-[0.2em] shadow-lg shadow-indigo-500/20 active:scale-95 transition-all">
                     Зберегти налаштування
                 </button>
-            </form>
+            {{ form_end(form) }}
         </div>
     </div>
 {% endblock %}

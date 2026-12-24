@@ -1,0 +1,7 @@
+{% use 'form_div_layout.html.twig' %}
+
+{% block form_errors %}
+    {%- for error in errors -%}
+        <p class="mt-1 text-sm text-red-400" role="alert">{{ error.message }}</p>
+    {%- endfor -%}
+{% endblock %}

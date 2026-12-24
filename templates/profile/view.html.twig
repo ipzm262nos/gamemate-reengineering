@@ -5,7 +5,8 @@
 {% endblock %}
 
 {% block body %}
-    <div class="max-w-6xl mx-auto" x-data="{ editing: false }">
+    {% set hasRating = reviews|filter(r => r.status.value == 'approved')|length > 0 %}
+    <div class="max-w-6xl mx-auto" x-data="{ editing: {{ form and form.vars.submitted ? 'true' : 'false' }} }">
 
         <!-- HEADER -->
         <div class="mb-8 flex justify-between items-end">
@@ -15,13 +16,9 @@
                 </h1>
                 <div class="flex items-center gap-3 mt-2">
                 <span class="bg-indigo-500/10 text-indigo-400 text-[10px] px-2 py-1 rounded border border-indigo-500/20 font-black uppercase tracking-widest">
-                    {{ profile.skillLevel|default('ГРАВЕЦЬ') }}
+                    {{ profile ? profile.skillLevel.value : 'ГРАВЕЦЬ' }}
                 </span>
-                    {% set r = user.rating|round(1) %}
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="star-rating" style="--rating: {{ r }};"></span>
-                        <span class="text-slate-400 font-bold text-sm">{{ r|number_format(1) }}</span>
-                    </span>
+                    {{ include('profile/_rating.html.twig', {rating: user.rating, hasRating: hasRating}, with_context = false) }}
                 </div>
             </div>
 
@@ -81,33 +78,28 @@
 
                         {% if isOwner %}
                             <div x-show="editing" x-cloak>
-                                <form method="post" class="space-y-5">
-                                    <input type="hidden" name="_token" value="{{ csrf_token('profile') }}">
+                                {{ form_start(form, {action: path('user_profile_save'), attr: {class: 'space-y-5'}}) }}
+                                    {{ form_errors(form) }}
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Нікнейм</label>
-                                            <input name="nickname" value="{{ profile.nickname|default('') }}"
-                                                   class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm" required>
+                                            {{ form_widget(form.nickname, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm'}}) }}
+                                            {{ form_errors(form.nickname) }}
                                         </div>
                                         <div>
                                             <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Рівень гри</label>
-                                            <select name="skillLevel" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm cursor-pointer">
-                                                <option value="Beginner" {{ profile and profile.skillLevel == 'Beginner' ? 'selected' }}>Beginner</option>
-                                                <option value="Intermediate" {{ profile and profile.skillLevel == 'Intermediate' ? 'selected' }}>Intermediate</option>
-                                                <option value="Pro" {{ profile and profile.skillLevel == 'Pro' ? 'selected' }}>Pro</option>
-                                            </select>
+                                            {{ form_widget(form.skillLevel, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm cursor-pointer'}}) }}
+                                            {{ form_errors(form.skillLevel) }}
                                         </div>
                                     </div>
 
                                     <div>
                                         <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Каталог ігор</label>
                                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-3 bg-slate-900/50 rounded-xl border border-slate-800 custom-scrollbar">
-                                            {% for game in allGames %}
+                                            {% for game in form.favoriteGames %}
                                                 <label class="flex items-center p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700 border border-slate-700 transition-colors">
-                                                    <input type="checkbox" name="favoriteGames[]" value="{{ game.id }}"
-                                                           class="w-3 h-3 rounded text-indigo-600 focus:ring-indigo-500 mr-2"
-                                                           {% if profile and profile.favoriteGames.contains(game) %}checked{% endif %}>
-                                                    <span class="text-[10px] text-slate-300 font-bold uppercase">{{ game.title }}</span>
+                                                    {{ form_widget(game, {attr: {class: 'w-3 h-3 rounded text-indigo-600 focus:ring-indigo-500 mr-2'}}) }}
+                                                    <span class="text-[10px] text-slate-300 font-bold uppercase">{{ game.vars.label }}</span>
                                                 </label>
                                             {% endfor %}
                                         </div>
@@ -115,13 +107,14 @@
 
                                     <div>
                                         <label class="block text-xs font-bold text-slate-500 mb-2 uppercase">Біографія</label>
-                                        <textarea name="bio" class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl h-24 focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm">{{ profile.bio|default('') }}</textarea>
+                                        {{ form_widget(form.bio, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-white text-sm h-24'}}) }}
+                                        {{ form_errors(form.bio) }}
                                     </div>
 
                                     <button type="submit" class="btn-primary w-full py-4 font-bold rounded-xl shadow-lg shadow-indigo-500/20 uppercase text-xs tracking-widest">
                                         💾 Зберегти зміни
                                     </button>
-                                </form>
+                                {{ form_end(form) }}
                             </div>
                         {% endif %}
                     </div>
@@ -134,9 +127,7 @@
 
                     <div class="grid grid-cols-1 gap-4">
                         {% for review in reviews %}
-                            {# 🔥 Додаткова перевірка в шаблоні для повної впевненості #}
-                            {% if review.status != 'rejected' %}
-                                <div class="card border {{ review.status == 'pending' ? 'border-amber-500/30 bg-amber-500/5' : 'border-slate-800' }} bg-slate-900/30 p-5 rounded-2xl group transition-all">
+                                <div class="card border {{ review.status.value == 'pending' ? 'border-amber-500/30 bg-amber-500/5' : 'border-slate-800' }} bg-slate-900/30 p-5 rounded-2xl group transition-all">
                                     <div class="flex justify-between items-start mb-2">
                                         <div class="flex items-center gap-2">
                                             <span class="text-xs font-black text-indigo-400 uppercase tracking-widest">{{ review.author.profile.nickname|default(review.author.username) }}</span>
@@ -144,13 +135,12 @@
                                                 {% for i in 1..5 %}<span>{{ i <= review.score ? '★' : '☆' }}</span>{% endfor %}
                                             </div>
                                         </div>
-                                        {% if review.status == 'pending' %}
+                                        {% if review.status.value == 'pending' %}
                                             <span class="text-[8px] bg-amber-500/20 text-amber-500 px-2 py-0.5 rounded font-black uppercase tracking-tighter">На модерації</span>
                                         {% endif %}
                                     </div>
                                     <p class="text-sm text-slate-400 italic">"{{ review.text }}"</p>
                                 </div>
-                            {% endif %}
                         {% else %}
                             <div class="p-12 text-center border-2 border-dashed border-slate-800 rounded-3xl opacity-40">
                                 <p class="text-slate-500 text-sm">Тут поки що порожньо...</p>
@@ -168,26 +158,19 @@
                         {% if reviewRefusal %}
                             <p class="text-sm text-slate-400">{{ reviewRefusal }}</p>
                         {% else %}
-                        <form action="{{ path('user_review_add', {id: user.id}) }}" method="post" class="space-y-4">
-                            <input type="hidden" name="_token" value="{{ csrf_token('review') }}">
+                        {{ form_start(reviewForm, {action: path('user_review_add', {id: user.id}), attr: {class: 'space-y-4'}}) }}
                             <div>
                                 <label class="block text-[10px] font-black text-slate-500 uppercase mb-2">Твоя оцінка</label>
-                                <select name="score" class="w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-white outline-none">
-                                    <option value="5">⭐⭐⭐⭐⭐ 5/5</option>
-                                    <option value="4">⭐⭐⭐⭐ 4/5</option>
-                                    <option value="3">⭐⭐⭐ 3/5</option>
-                                    <option value="2">⭐⭐ 2/5</option>
-                                    <option value="1">⭐ 1/5</option>
-                                </select>
+                                {{ form_widget(reviewForm.score, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-white outline-none'}}) }}
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black text-slate-500 uppercase mb-2">Коментар</label>
-                                <textarea name="text" required class="w-full bg-slate-800 border border-slate-700 p-3 rounded-xl h-24 text-sm text-white outline-none" placeholder="Напишіть вашу думку про гравця..."></textarea>
+                                {{ form_widget(reviewForm.text, {attr: {class: 'w-full bg-slate-800 border border-slate-700 p-3 rounded-xl h-24 text-sm text-white outline-none', placeholder: 'Напишіть вашу думку про гравця...'}}) }}
                             </div>
                             <button type="submit" class="btn-primary w-full py-3 rounded-xl font-bold uppercase text-[10px] tracking-widest">
                                 Надіслати відгук
                             </button>
-                        </form>
+                        {{ form_end(reviewForm) }}
                         {% endif %}
                     </div>
                 {% else %}
@@ -196,11 +179,7 @@
                         <div class="space-y-4 text-sm">
                             <div class="flex justify-between border-b border-slate-800 pb-2">
                                 <span class="text-slate-500">Рейтинг</span>
-                                {% set r = user.rating|round(1) %}
-                                <span class="inline-flex items-center gap-1.5">
-                                    <span class="star-rating" style="--rating: {{ r }};"></span>
-                                    <span class="text-slate-400 font-bold">{{ r|number_format(1) }}</span>
-                                </span>
+                                {{ include('profile/_rating.html.twig', {rating: user.rating, hasRating: hasRating}, with_context = false) }}
                             </div>
                             <div class="flex justify-between border-b border-slate-800 pb-2">
                                 <span class="text-slate-500">Відгуків</span>
