@@ -4,79 +4,80 @@ namespace App\Controller;
 
 use App\Entity\GameRoom;
 use App\Entity\Message;
+use App\Entity\User;
+use App\Exception\DomainRuleException;
+use App\Repository\MessageRepository;
+use App\Repository\UserRepository;
 use App\Security\Voter\RoomVoter;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\ChatService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+#[IsGranted('ROLE_PLAYER')]
+#[IsGranted(RoomVoter::CHAT, subject: 'room')]
 class ChatController extends AbstractController
 {
     use CsrfGuardTrait;
 
-    #[Route('/rooms/{id}/chat', name: 'room_chat', methods: ['GET', 'POST'])]
-    public function chat(GameRoom $room, Request $request, EntityManagerInterface $em): Response
+    #[Route('/rooms/{id}/chat', name: 'room_chat', methods: ['GET'])]
+    public function chat(GameRoom $room): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_PLAYER');
-        $this->denyAccessUnlessGranted(RoomVoter::CHAT, $room);
-        if ($room->getStatus() === GameRoom::STATUS_CLOSED) {
+        return $room->isOpen()
+            ? $this->render('chat/base.html.twig', ['room' => $room, 'maxLength' => ChatService::MAX_LENGTH])
+            : $this->redirectToRoute('room_list');
+    }
+
+    #[Route('/rooms/{id}/chat', name: 'room_chat_send', methods: ['POST'])]
+    public function send(GameRoom $room, Request $request, ChatService $chat, #[CurrentUser] User $user): Response
+    {
+        $this->requireCsrfToken($request, 'chat');
+        if (!$room->isOpen()) {
             return $this->redirectToRoute('room_list');
         }
 
-        if ($request->isMethod('POST')) {
-            $this->requireCsrfToken($request, 'chat');
-            $text = trim($request->request->get('text', ''));
-            if ($text === '') {
-                return $request->isXmlHttpRequest()
-                    ? new JsonResponse(['error' => 'Повідомлення не може бути порожнім'], 400)
-                    : $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
-            }
-
-            $msg = (new Message())
-                ->setText($text)
-                ->setAuthor($this->getUser())
-                ->setChat($room->getChat());
-            $em->persist($msg);
-            $em->flush();
-
-            return $request->isXmlHttpRequest()
-                ? new JsonResponse(['ok' => true])
-                : $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
+        $error = null;
+        try {
+            $chat->post($room, $user, $request->request->getString('text'));
+        } catch (DomainRuleException $e) {
+            $error = $e->getMessage();
         }
 
-        return $this->render('chat/base.html.twig', ['room' => $room]);
+        if (!$request->isXmlHttpRequest()) {
+            return $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
+        }
+
+        return $error === null
+            ? new JsonResponse(['ok' => true])
+            : new JsonResponse(['error' => $error], Response::HTTP_BAD_REQUEST);
     }
 
     #[Route('/rooms/{id}/messages', name: 'room_messages', methods: ['GET'])]
-    public function messages(GameRoom $room): JsonResponse
+    public function messages(GameRoom $room, MessageRepository $messages, UserRepository $users): JsonResponse
     {
-        $this->denyAccessUnlessGranted(RoomVoter::CHAT, $room);
-
-        if ($room->getStatus() === GameRoom::STATUS_CLOSED) {
-            return new JsonResponse(['status' => 'closed', 'messages' => []]);
+        if (!$room->isOpen()) {
+            return new JsonResponse(['status' => $room->getStatus(), 'messages' => []]);
         }
 
-        $kyivTz = new \DateTimeZone('Europe/Kyiv');
-
-        $messages = $room->getChat()?->getMessages()->toArray() ?? [];
-        $msgs = array_map(fn(Message $m) => [
-            'authorId' => $m->getAuthor()->getId(),
-            'author' => $m->getAuthor()->getDisplayName(),
-            'text' => $m->getText(),
-            'createdAt' => $m->getCreatedAt()->setTimezone($kyivTz)->format('H:i'),
-        ], $messages);
-
-        $participants = array_map(fn($u) => [
-            'id' => $u->getId(),
-            'name' => $u->getDisplayName(),
-        ], $room->getParticipants()->toArray());
+        $timezone = new \DateTimeZone('Europe/Kyiv');
+        $participants = $users->findParticipants($room);
 
         return new JsonResponse([
-            'messages' => $msgs,
-            'participantsCount' => $room->getParticipants()->count(),
-            'participants' => $participants,
+            'messages' => array_map(static fn (Message $m): array => [
+                'authorId' => $m->getAuthor()->getId(),
+                'author' => $m->getAuthor()->getDisplayName(),
+                'text' => $m->getText(),
+                'createdAt' => $m->getCreatedAt()->setTimezone($timezone)->format('H:i'),
+            ], $messages->findByRoom($room)),
+            'participantsCount' => count($participants),
+            'participants' => array_map(static fn (User $u): array => [
+                'id' => $u->getId(),
+                'name' => $u->getDisplayName(),
+            ], $participants),
             'status' => $room->getStatus(),
         ]);
     }

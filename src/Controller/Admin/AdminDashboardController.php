@@ -2,118 +2,73 @@
 
 namespace App\Controller\Admin;
 
-use App\Controller\CsrfGuardTrait;
-use App\Entity\GameRoom;
-use App\Entity\Review;
 use App\Entity\User;
-use App\Repository\UserRepository;
+use App\Enum\ReviewStatus;
+use App\Enum\RoomStatus;
+use App\Form\Data\UserEditData;
+use App\Form\UserEditType;
 use App\Repository\GameRepository;
 use App\Repository\GameRoomRepository;
 use App\Repository\ReviewRepository;
-use App\Service\RatingService;
+use App\Repository\UserRepository;
+use App\Service\AccountService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/admin')]
+#[IsGranted('ROLE_ADMIN')]
 class AdminDashboardController extends AbstractController
 {
-    use CsrfGuardTrait;
-
-    private const ASSIGNABLE_ROLES = ['ROLE_MODERATOR', 'ROLE_ADMIN'];
-
     #[Route('/dashboard', name: 'admin_dashboard')]
     public function index(
-        UserRepository $userRepo,
-        GameRepository $gameRepo,
-        GameRoomRepository $roomRepo,
-        ReviewRepository $reviewRepo
+        UserRepository $users,
+        GameRepository $games,
+        GameRoomRepository $rooms,
+        ReviewRepository $reviews,
     ): Response {
-        $this->denyAccessUnlessGranted('ROLE_ADMIN');
-
         return $this->render('admin/dashboard.html.twig', [
             'stats' => [
-                'total_users' => $userRepo->count([]),
-                'active_rooms' => $roomRepo->count(['status' => GameRoom::STATUS_OPEN]),
-                'total_games' => $gameRepo->count([]),
-                'pending_reviews' => $reviewRepo->count(['status' => Review::STATUS_PENDING]),
-                'blocked_users' => $userRepo->count(['blocked' => true]),
-            ]
+                'total_users' => $users->count([]),
+                'active_rooms' => $rooms->count(['status' => RoomStatus::Open]),
+                'total_games' => $games->count([]),
+                'pending_reviews' => $reviews->count(['status' => ReviewStatus::Pending]),
+                'blocked_users' => $users->count(['blocked' => true]),
+            ],
         ]);
     }
 
-
     #[Route('/users', name: 'admin_user_index')]
-    public function users(UserRepository $userRepo): Response
+    public function users(UserRepository $users): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_ADMIN');
-
-        return $this->render('admin/user/index.html.twig', [
-            'users' => $userRepo->findAll()
-        ]);
+        return $this->render('admin/user/index.html.twig', ['users' => $users->findAllWithProfiles()]);
     }
 
     #[Route('/user/{id}/edit', name: 'admin_user_edit', methods: ['GET', 'POST'])]
-    public function editUser(User $user, Request $request, EntityManagerInterface $em, UserRepository $userRepo): Response
+    public function editUser(User $user, Request $request, EntityManagerInterface $em): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_ADMIN');
+        $data = UserEditData::fromUser($user);
+        $form = $this->createForm(UserEditType::class, $data)->handleRequest($request);
 
-        if ($request->isMethod('POST')) {
-            $this->requireCsrfToken($request, 'admin_user');
-
-            $namesake = $userRepo->findOneBy(['username' => $request->request->get('username', '')]);
-            if ($namesake && $namesake !== $user) {
-                $this->addFlash('error', 'Цей нікнейм вже зайнятий.');
-                return $this->redirectToRoute('admin_user_edit', ['id' => $user->getId()]);
-            }
-
-            $roles = array_values(array_intersect(self::ASSIGNABLE_ROLES, $request->request->all('roles')));
-
-            if (!in_array('ROLE_USER', $roles)) {
-                $roles[] = 'ROLE_USER';
-            }
-
-            if (!in_array('ROLE_PLAYER', $roles)) {
-                $roles[] = 'ROLE_PLAYER';
-            }
-
-            $user->setRoles($roles);
-            $user->setBlocked($request->request->has('blocked'));
-
-            if ($request->request->has('username')) {
-                $user->setUsername($request->request->get('username'));
-            }
-
+        if ($form->isSubmitted() && $form->isValid()) {
+            $data->applyTo($user);
             $em->flush();
-            $this->addFlash('success', 'Користувача ' . $user->getUsername() . ' успішно оновлено.');
+            $this->addFlash('success', 'Користувача '.$user->getUsername().' успішно оновлено.');
+
             return $this->redirectToRoute('admin_user_index');
         }
 
-        return $this->render('admin/user/edit.html.twig', ['user' => $user]);
+        return $this->render('admin/user/edit.html.twig', ['user' => $user, 'form' => $form]);
     }
 
-
     #[Route('/user/{id}/delete', name: 'admin_user_delete', methods: ['POST'])]
-    public function deleteUser(
-        Request $request,
-        User $user,
-        EntityManagerInterface $em,
-        UserRepository $userRepo,
-        RatingService $ratingService
-    ): Response
+    public function deleteUser(User $user, Request $request, AccountService $accounts): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_ADMIN');
-
-        if ($this->isCsrfTokenValid('delete_user'.$user->getId(), $request->request->get('_token'))) {
-            // Кімнати, повідомлення й відгуки видаляє база (ON DELETE CASCADE), рейтинги треба перерахувати
-            $ratedPlayers = $userRepo->findRatedBy($user);
-            $em->remove($user);
-            $em->flush();
-            foreach ($ratedPlayers as $player) {
-                $ratingService->recalcUserRating($player);
-            }
+        if ($this->isCsrfTokenValid('delete_user'.$user->getId(), $request->request->getString('_token'))) {
+            $accounts->delete($user);
             $this->addFlash('success', 'Користувача видалено.');
         }
 

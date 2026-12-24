@@ -3,69 +3,48 @@
 namespace App\Controller;
 
 use App\Entity\Review;
+use App\Entity\User;
+use App\Exception\DomainRuleException;
 use App\Repository\ReviewRepository;
 use App\Security\Voter\ReviewVoter;
-use App\Service\RatingService;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\ReviewService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/moderation')]
+#[IsGranted('ROLE_MODERATOR')]
 class ModerationController extends AbstractController
 {
     use CsrfGuardTrait;
 
     #[Route('/reviews', name: 'moderation_reviews_index')]
-    public function index(ReviewRepository $reviewRepo): Response
+    public function index(ReviewRepository $reviews): Response
     {
-        $this->denyAccessUnlessGranted('ROLE_MODERATOR');
-
-        return $this->render('moderation/base.html.twig', [
-            'reviews' => $reviewRepo->findBy(['status' => Review::STATUS_PENDING], ['id' => 'ASC']),
-        ]);
+        return $this->render('moderation/base.html.twig', ['reviews' => $reviews->findPending()]);
     }
 
-    #[Route('/reviews/{id}/approve', name: 'moderation_review_approve', methods: ['POST'])]
-    public function approve(Review $review, Request $request, EntityManagerInterface $em, RatingService $ratingService): Response
+    #[Route('/reviews/{id}/{decision}', name: 'moderation_review_decide', requirements: ['decision' => 'approve|reject'], methods: ['POST'])]
+    #[IsGranted(ReviewVoter::MODERATE, subject: 'review')]
+    public function decide(Review $review, string $decision, Request $request, ReviewService $reviews, #[CurrentUser] User $moderator): Response
     {
-        if (!$this->moderate($review, Review::STATUS_APPROVED, $request, $em)) {
-            return $this->redirectToRoute('moderation_reviews_index');
-        }
-        $ratingService->recalcUserRating($review->getTarget());
-
-        $this->addFlash('success', 'Відгук схвалено, рейтинг гравця оновлено!');
-        return $this->redirectToRoute('moderation_reviews_index');
-    }
-
-    #[Route('/reviews/{id}/reject', name: 'moderation_review_reject', methods: ['POST'])]
-    public function reject(Review $review, Request $request, EntityManagerInterface $em): Response
-    {
-        if ($this->moderate($review, Review::STATUS_REJECTED, $request, $em)) {
-            $this->addFlash('success', 'Відгук відхилено.');
-        }
-
-        return $this->redirectToRoute('moderation_reviews_index');
-    }
-
-    private function moderate(Review $review, string $status, Request $request, EntityManagerInterface $em): bool
-    {
-        $this->denyAccessUnlessGranted('ROLE_MODERATOR');
-        $this->denyAccessUnlessGranted(ReviewVoter::MODERATE, $review);
         $this->requireCsrfToken($request, 'moderation');
 
-        if ($review->getStatus() !== Review::STATUS_PENDING) {
-            $this->addFlash('error', 'Рішення щодо цього відгуку вже ухвалено.');
-
-            return false;
+        try {
+            if ($decision === 'approve') {
+                $reviews->approve($review, $moderator);
+                $this->addFlash('success', 'Відгук схвалено, рейтинг гравця оновлено!');
+            } else {
+                $reviews->reject($review, $moderator);
+                $this->addFlash('success', 'Відгук відхилено.');
+            }
+        } catch (DomainRuleException $e) {
+            $this->addFlash('error', $e->getMessage());
         }
 
-        $review->setStatus($status);
-        $review->setModeratedBy($this->getUser());
-        $review->setModeratedAt(new \DateTimeImmutable());
-        $em->flush();
-
-        return true;
+        return $this->redirectToRoute('moderation_reviews_index');
     }
 }
