@@ -3,7 +3,9 @@
 namespace App\Controller\Admin;
 
 use App\Entity\Game;
+use App\Entity\GameRoom;
 use App\Repository\GameRepository;
+use App\Repository\GameRoomRepository;
 use App\Repository\GenreRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -80,11 +82,16 @@ class GameAdminController extends AbstractController
     }
 
     #[Route('/{id}/delete', name: 'admin_game_delete', methods: ['POST'])]
-    public function delete(Request $request, Game $game, EntityManagerInterface $em): Response
+    public function delete(Request $request, Game $game, EntityManagerInterface $em, GameRoomRepository $rooms): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($this->isCsrfTokenValid('delete'.$game->getId(), $request->request->get('_token'))) {
+            if ($rooms->count(['game' => $game, 'status' => GameRoom::STATUS_OPEN]) > 0) {
+                $this->addFlash('error', 'Гру не можна видалити, поки для неї є відкриті кімнати.');
+                return $this->redirectToRoute('admin_game_index');
+            }
+
             $em->remove($game);
             $em->flush();
             $this->addFlash('success', 'Гру видалено!');

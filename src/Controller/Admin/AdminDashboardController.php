@@ -9,6 +9,7 @@ use App\Repository\UserRepository;
 use App\Repository\GameRepository;
 use App\Repository\GameRoomRepository;
 use App\Repository\ReviewRepository;
+use App\Service\RatingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -51,11 +52,17 @@ class AdminDashboardController extends AbstractController
     }
 
     #[Route('/user/{id}/edit', name: 'admin_user_edit', methods: ['GET', 'POST'])]
-    public function editUser(User $user, Request $request, EntityManagerInterface $em): Response
+    public function editUser(User $user, Request $request, EntityManagerInterface $em, UserRepository $userRepo): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($request->isMethod('POST')) {
+            $namesake = $userRepo->findOneBy(['username' => $request->request->get('username', '')]);
+            if ($namesake && $namesake !== $user) {
+                $this->addFlash('error', 'Цей нікнейм вже зайнятий.');
+                return $this->redirectToRoute('admin_user_edit', ['id' => $user->getId()]);
+            }
+
             $roles = $request->request->all('roles');
 
             if (!in_array('ROLE_USER', $roles)) {
@@ -83,13 +90,24 @@ class AdminDashboardController extends AbstractController
 
 
     #[Route('/user/{id}/delete', name: 'admin_user_delete', methods: ['POST'])]
-    public function deleteUser(Request $request, User $user, EntityManagerInterface $em): Response
+    public function deleteUser(
+        Request $request,
+        User $user,
+        EntityManagerInterface $em,
+        UserRepository $userRepo,
+        RatingService $ratingService
+    ): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($this->isCsrfTokenValid('delete_user'.$user->getId(), $request->request->get('_token'))) {
+            // Кімнати, повідомлення й відгуки видаляє база (ON DELETE CASCADE), рейтинги треба перерахувати
+            $ratedPlayers = $userRepo->findRatedBy($user);
             $em->remove($user);
             $em->flush();
+            foreach ($ratedPlayers as $player) {
+                $ratingService->recalcUserRating($player);
+            }
             $this->addFlash('success', 'Користувача видалено.');
         }
 
