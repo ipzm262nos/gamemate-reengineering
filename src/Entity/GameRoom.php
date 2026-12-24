@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\GameRoomRepository;
+use App\Enum\RoomStatus;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -11,9 +12,6 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_game_room_status', columns: ['status'])]
 class GameRoom
 {
-    public const STATUS_OPEN = 'open';
-    public const STATUS_CLOSED = 'closed';
-
     #[ORM\Id] #[ORM\GeneratedValue] #[ORM\Column]
     private ?int $id = null;
 
@@ -23,8 +21,8 @@ class GameRoom
     #[ORM\Column]
     private int $maxPlayers;
 
-    #[ORM\Column(length: 20)]
-    private string $status;
+    #[ORM\Column(length: 20, enumType: RoomStatus::class)]
+    private RoomStatus $status = RoomStatus::Open;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -34,7 +32,8 @@ class GameRoom
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $owner;
 
-    #[ORM\ManyToMany(targetEntity: User::class)]
+    /** @var Collection<int, User> EXTRA_LAZY: count() і contains() не завантажують усіх учасників */
+    #[ORM\ManyToMany(targetEntity: User::class, fetch: 'EXTRA_LAZY')]
     private Collection $participants;
 
     #[ORM\OneToOne(mappedBy: 'room', targetEntity: Chat::class, cascade: ['persist', 'remove'])]
@@ -42,7 +41,6 @@ class GameRoom
 
     public function __construct() {
         $this->participants = new ArrayCollection();
-        $this->status = self::STATUS_OPEN;
     }
 
     public function getId(): ?int { return $this->id; }
@@ -50,12 +48,15 @@ class GameRoom
     public function setRoomCode(string $c): self { $this->roomCode = $c; return $this; }
     public function getMaxPlayers(): int { return $this->maxPlayers; }
     public function setMaxPlayers(int $m): self { $this->maxPlayers = $m; return $this; }
-    public function getStatus(): string { return $this->status; }
-    public function setStatus(string $s): self { $this->status = $s; return $this; }
+    public function getStatus(): RoomStatus { return $this->status; }
+    public function isOpen(): bool { return $this->status === RoomStatus::Open; }
+    public function close(): self { $this->status = RoomStatus::Closed; return $this; }
+    public function isFull(): bool { return $this->participants->count() >= $this->maxPlayers; }
     public function getGame(): Game { return $this->game; }
     public function setGame(Game $g): self { $this->game = $g; return $this; }
     public function getOwner(): User { return $this->owner; }
     public function setOwner(User $o): self { $this->owner = $o; return $this; }
+    /** @return Collection<int, User> */
     public function getParticipants(): Collection { return $this->participants; }
     public function addParticipant(User $u): self {
         if (!$this->participants->contains($u)) $this->participants->add($u);

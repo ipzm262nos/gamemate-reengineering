@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enum\ReviewStatus;
 use App\Repository\ReviewRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -11,10 +12,6 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_review_status', columns: ['status'])]
 class Review
 {
-    public const STATUS_PENDING = 'pending';
-    public const STATUS_APPROVED = 'approved';
-    public const STATUS_REJECTED = 'rejected';
-
     #[ORM\Id] #[ORM\GeneratedValue] #[ORM\Column]
     private ?int $id = null;
 
@@ -24,8 +21,8 @@ class Review
     #[ORM\Column]
     private int $score;
 
-    #[ORM\Column(length: 20)]
-    private string $status = self::STATUS_PENDING;
+    #[ORM\Column(length: 20, enumType: ReviewStatus::class)]
+    private ReviewStatus $status = ReviewStatus::Pending;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -45,8 +42,8 @@ class Review
     public function getId(): ?int { return $this->id; }
     public function getScore(): int { return $this->score; }
     public function setScore(int $s): self { $this->score = $s; return $this; }
-    public function getStatus(): string { return $this->status; }
-    public function setStatus(string $s): self { $this->status = $s; return $this; }
+    public function getStatus(): ReviewStatus { return $this->status; }
+    public function setStatus(ReviewStatus $s): self { $this->status = $s; return $this; }
     public function getText(): string { return $this->text; }
     public function setText(string $t): self { $this->text = $t; return $this; }
     public function getAuthor(): User { return $this->author; }

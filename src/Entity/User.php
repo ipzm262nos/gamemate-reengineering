@@ -24,6 +24,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column]
     private string $password;
 
+    /** @var list<string> */
     #[ORM\Column(type: 'json')]
     private array $roles = [];
 
@@ -46,6 +47,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
         return array_values(array_unique($roles));
     }
 
+    /** @param string[] $roles */
     public function setRoles(array $roles): self {
         $this->roles = array_values(array_unique($roles));
         return $this;

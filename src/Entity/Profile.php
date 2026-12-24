@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enum\SkillLevel;
 use App\Repository\ProfileRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -16,8 +17,8 @@ class Profile
     #[ORM\Column(length: 50)]
     private string $nickname;
 
-    #[ORM\Column(length: 20)]
-    private string $skillLevel;
+    #[ORM\Column(length: 20, enumType: SkillLevel::class)]
+    private SkillLevel $skillLevel;
 
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $bio = null;
@@ -29,7 +30,7 @@ class Profile
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $user;
 
-    // Зв'язок ManyToMany з іграми
+    /** @var Collection<int, Game> */
     #[ORM\ManyToMany(targetEntity: Game::class)]
     private Collection $favoriteGames;
 
@@ -42,8 +43,8 @@ class Profile
     public function getId(): ?int { return $this->id; }
     public function getNickname(): string { return $this->nickname; }
     public function setNickname(string $n): self { $this->nickname = $n; return $this; }
-    public function getSkillLevel(): string { return $this->skillLevel; }
-    public function setSkillLevel(string $s): self { $this->skillLevel = $s; return $this; }
+    public function getSkillLevel(): SkillLevel { return $this->skillLevel; }
+    public function setSkillLevel(SkillLevel $s): self { $this->skillLevel = $s; return $this; }
     public function getBio(): ?string { return $this->bio; }
     public function setBio(?string $b): self { $this->bio = $b; return $this; }
     public function getUser(): User { return $this->user; }

@@ -19,6 +19,7 @@ class Chat
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?GameRoom $room = null;
 
+    /** @var Collection<int, Message> */
     #[ORM\OneToMany(mappedBy: 'chat', targetEntity: Message::class, orphanRemoval: true)]
     #[ORM\OrderBy(['createdAt' => 'ASC'])]
     private Collection $messages;
