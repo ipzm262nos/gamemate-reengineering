@@ -1,0 +1,25 @@
+{# Картка кімнати: id, title, genres, players, maxPlayers #}
+{% set isFull = players >= maxPlayers %}
+<div class="room-card card border border-slate-800 flex flex-col justify-between transition-all duration-300" data-id="{{ id }}">
+    <div>
+        <div class="flex justify-between mb-4">
+            <span class="r-genre bg-indigo-500/20 text-indigo-400 text-[10px] px-2 py-1 rounded font-black uppercase">{{ genres }}</span>
+            <span class="full-badge bg-red-500 text-white text-[10px] px-2 py-0.5 rounded font-black {{ isFull ? '' : 'hidden' }}">FULL</span>
+        </div>
+
+        <h3 class="r-title text-xl font-bold mb-2 text-white">{{ title }}</h3>
+
+        <div class="mb-6 flex items-center text-slate-400 text-sm">
+            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <span>Гравців: </span>
+            <span class="p-count text-white font-bold ml-1">{{ players }} / {{ maxPlayers }}</span>
+        </div>
+    </div>
+    <form method="post" action="{{ path('room_join', {id: id}) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('room') }}">
+        <button type="submit" {{ isFull ? 'disabled' : '' }}
+                class="j-btn w-full text-center py-3 rounded-lg font-bold transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed">
+            {{- isFull ? 'Місць немає' : 'Приєднатися' -}}
+        </button>
+    </form>
+</div>

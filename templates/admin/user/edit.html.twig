@@ -18,6 +18,7 @@
             {% endfor %}
 
             <form method="post" class="space-y-8">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_user') }}">
                 <div>
                     <label class="block text-[10px] uppercase font-black text-slate-500 mb-2">Ім'я користувача</label>
                     <input type="text" name="username" value="{{ user.username }}" class="w-full bg-slate-800 border border-slate-700 p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
