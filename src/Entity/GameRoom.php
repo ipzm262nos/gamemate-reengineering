@@ -8,6 +8,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: GameRoomRepository::class)]
+#[ORM\Index(name: 'idx_game_room_status', columns: ['status'])]
 class GameRoom
 {
     public const STATUS_OPEN = 'open';
@@ -26,11 +27,11 @@ class GameRoom
     private string $status;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Game $game;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $owner;
 
     #[ORM\ManyToMany(targetEntity: User::class)]

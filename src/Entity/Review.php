@@ -6,6 +6,8 @@ use App\Repository\ReviewRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ReviewRepository::class)]
+#[ORM\Index(name: 'idx_review_target_status', columns: ['target_id', 'status'])]
+#[ORM\Index(name: 'idx_review_status', columns: ['status'])]
 class Review
 {
     public const STATUS_PENDING = 'pending';
@@ -25,14 +27,15 @@ class Review
     private string $status = self::STATUS_PENDING;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $author;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $target;
 
     #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
     private ?User $moderatedBy = null;
 
     #[ORM\Column(nullable: true)]

@@ -26,7 +26,7 @@ class Profile
     private \DateTimeImmutable $createdAt;
 
     #[ORM\OneToOne(inversedBy: 'profile')]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $user;
 
     // Зв'язок ManyToMany з іграми

@@ -16,7 +16,7 @@ class Chat
     private ?int $id = null;
 
     #[ORM\OneToOne(inversedBy: 'chat')]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?GameRoom $room = null;
 
     #[ORM\OneToMany(mappedBy: 'chat', targetEntity: Message::class, orphanRemoval: true)]
