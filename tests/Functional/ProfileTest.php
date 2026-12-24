@@ -3,8 +3,10 @@
 namespace App\Tests\Functional;
 
 use App\Entity\User;
+use App\Enum\ReviewStatus;
+use App\Enum\SkillLevel;
 use App\Tests\AppTestCase;
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ProfileTest extends AppTestCase
 {
@@ -22,7 +24,7 @@ class ProfileTest extends AppTestCase
         self::assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM profile'));
         $profile = $this->em()->find(User::class, $user->getId())->getProfile();
         self::assertSame('Pro', $profile->getNickname());
-        self::assertSame('Beginner', $profile->getSkillLevel());
+        self::assertSame(SkillLevel::Beginner, $profile->getSkillLevel());
         self::assertSame(['Dota 2'], $profile->getFavoriteGames()->map(fn ($g) => $g->getTitle())->getValues());
     }
 
@@ -44,7 +46,7 @@ class ProfileTest extends AppTestCase
         $this->client->loginUser($this->user('stranger'))
             ->request('POST', '/profile/'.$owner->getId(), ['nickname' => 'hacked', 'skillLevel' => 'Pro']);
 
-        self::assertResponseIsSuccessful();
+        self::assertResponseStatusCodeSame(405);
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM profile'));
     }
 
@@ -55,35 +57,39 @@ class ProfileTest extends AppTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    /** Має бути: помилка валідації замість 500. */
-    #[Group('legacy-defect')]
-    public function testDefectMissingSkillLevelCausesServerError(): void
+    #[DataProvider('invalidProfiles')]
+    public function testInvalidProfileIsRejectedAndFormStaysOpen(array $data, string $message): void
     {
         $this->client->loginUser($this->user('player'));
 
-        $this->save(['nickname' => 'Shadow']);
+        $this->save($data);
 
-        self::assertResponseStatusCodeSame(500);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('[role=alert]', $message);
+        self::assertSelectorExists('[x-data="{ editing: true }"]');
+        self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM profile'));
     }
 
-    /** Має бути: порожній нікнейм і довільний рівень гри відхиляються. */
-    #[Group('legacy-defect')]
-    public function testDefectProfileValuesAreNotValidated(): void
+    public static function invalidProfiles(): iterable
     {
-        $this->client->loginUser($this->user('player'));
-
-        $this->save(['nickname' => '   ', 'skillLevel' => 'вигаданий']);
-
-        self::assertSame('', $this->scalar('SELECT nickname FROM profile'));
-        self::assertSame('вигаданий', $this->scalar('SELECT skill_level FROM profile'));
+        yield 'no skill level' => [['nickname' => 'Shadow'], 'Оберіть рівень гри'];
+        yield 'unknown skill level' => [['nickname' => 'Shadow', 'skillLevel' => 'вигаданий'], 'Оберіть рівень гри'];
+        yield 'blank nickname' => [['nickname' => '   ', 'skillLevel' => 'Pro'], 'Вкажіть нікнейм'];
+        yield 'long nickname' => [['nickname' => str_repeat('n', 51), 'skillLevel' => 'Pro'], 'не може бути довшим за 50'];
     }
 
-    /** Має бути: без відгуків показується «Ще немає оцінок». */
-    #[Group('legacy-defect')]
-    public function testDefectPlayerWithoutReviewsShowsMaximumRating(): void
+    public function testRatingIsShownOnlyAfterFirstApprovedReview(): void
     {
-        $this->client->loginUser($this->user('player'))->request('GET', '/profile');
+        $player = $this->user('player');
+        $this->review($this->user('a'), $player, 3);
+        $this->client->loginUser($player);
 
+        $this->client->request('GET', '/profile');
+        self::assertSelectorNotExists('.star-rating');
+        self::assertStringContainsString('Ще немає оцінок', $this->client->getResponse()->getContent());
+
+        $this->review($this->user('b'), $player, 5, ReviewStatus::Approved);
+        $this->client->request('GET', '/profile');
         self::assertSelectorExists('.star-rating[style="--rating: 5;"]');
     }
 

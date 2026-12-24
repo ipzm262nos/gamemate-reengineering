@@ -9,6 +9,8 @@ use App\Entity\Genre;
 use App\Entity\Message;
 use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
+use App\Enum\RoomStatus;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -76,12 +78,11 @@ abstract class AppTestCase extends WebTestCase
     }
 
     /** @param User[] $others */
-    protected function room(User $owner, int $max = 4, array $others = [], string $status = GameRoom::STATUS_OPEN, ?Game $game = null): GameRoom
+    protected function room(User $owner, int $max = 4, array $others = [], RoomStatus $status = RoomStatus::Open, ?Game $game = null): GameRoom
     {
         $room = (new GameRoom())
             ->setRoomCode(strtoupper(bin2hex(random_bytes(5))))
             ->setMaxPlayers($max)
-            ->setStatus($status)
             ->setGame($game ?? $this->game())
             ->setOwner($owner)
             ->addParticipant($owner);
@@ -89,6 +90,9 @@ abstract class AppTestCase extends WebTestCase
             $room->addParticipant($other);
         }
         $room->setChat(new Chat());
+        if ($status === RoomStatus::Closed) {
+            $room->close();
+        }
 
         return $this->save($room);
     }
@@ -101,7 +105,7 @@ abstract class AppTestCase extends WebTestCase
         return $this->save($message);
     }
 
-    protected function review(User $author, User $target, int $score, string $status = Review::STATUS_PENDING): Review
+    protected function review(User $author, User $target, int $score, ReviewStatus $status = ReviewStatus::Pending): Review
     {
         return $this->save((new Review())
             ->setAuthor($author)->setTarget($target)

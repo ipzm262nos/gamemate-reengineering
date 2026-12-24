@@ -17,13 +17,6 @@ if ($_SERVER['APP_DEBUG']) {
     umask(0000);
 }
 
-// Маркер для ClearRoomsOnStartSubscriber: без нього перший запит стер би кімнати посеред тесту.
-$markerDir = dirname(__DIR__).'/var/test/var';
-if (!is_dir($markerDir)) {
-    mkdir($markerDir, 0777, true);
-}
-file_put_contents($markerDir.'/.rooms_cleared', date('c'));
-
 // Чиста тестова база на кожен запуск. Створюється міграціями, тож тести перевіряють і їх.
 (static function (): void {
     $kernel = new Kernel('test', true);

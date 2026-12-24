@@ -3,9 +3,9 @@
 namespace App\Tests\Functional;
 
 use App\Entity\GameRoom;
+use App\Enum\RoomStatus;
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 class RoomTest extends AppTestCase
 {
@@ -20,11 +20,12 @@ class RoomTest extends AppTestCase
         $room = $this->em()->getRepository(GameRoom::class)->findOneBy([]);
         self::assertResponseRedirects('/rooms/'.$room->getId().'/chat');
         self::assertSame(3, $room->getMaxPlayers());
-        self::assertSame(GameRoom::STATUS_OPEN, $room->getStatus());
+        self::assertSame(RoomStatus::Open, $room->getStatus());
         self::assertMatchesRegularExpression('/^[0-9A-F]{6}$/', $room->getRoomCode());
         self::assertSame($owner->getId(), $room->getOwner()->getId());
         self::assertCount(1, $room->getParticipants());
         self::assertNotNull($room->getChat());
+        self::assertSame('owner створив кімнату 🎮', $this->scalar('SELECT text FROM message'));
     }
 
     #[DataProvider('playerLimits')]
@@ -51,7 +52,8 @@ class RoomTest extends AppTestCase
         $this->client->loginUser($this->user('owner'));
         $this->post('/rooms/create', ['game_id' => 999999, 'maxPlayers' => 4], 'room');
 
-        self::assertResponseRedirects('/rooms/create');
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('Гру не знайдено', $this->client->getResponse()->getContent());
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM game_room'));
     }
 
@@ -109,7 +111,7 @@ class RoomTest extends AppTestCase
 
     public function testClosedRoomCannotBeJoined(): void
     {
-        $room = $this->room($this->user('owner'), status: GameRoom::STATUS_CLOSED);
+        $room = $this->room($this->user('owner'), status: RoomStatus::Closed);
 
         $this->client->loginUser($this->user('guest'));
         $this->post('/rooms/'.$room->getId().'/join', [], 'room');
@@ -147,7 +149,7 @@ class RoomTest extends AppTestCase
     {
         $owner = $this->user('owner');
         $this->room($owner, 2, [$this->user('second')], game: $this->game('Dota 2', 'MOBA'));
-        $this->room($owner, status: GameRoom::STATUS_CLOSED, game: $this->game('Valorant'));
+        $this->room($owner, status: RoomStatus::Closed, game: $this->game('Valorant'));
 
         $this->client->loginUser($owner)->request('GET', '/rooms');
         self::assertSelectorCount(1, '#rooms-container .room-card');
@@ -157,7 +159,7 @@ class RoomTest extends AppTestCase
         $rooms = $this->json();
         self::assertCount(1, $rooms);
         unset($rooms[0]['id']);
-        self::assertSame([
+        self::assertEquals([
             'currentPlayers' => 2,
             'maxPlayers' => 2,
             'isFull' => true,
@@ -166,14 +168,12 @@ class RoomTest extends AppTestCase
         ], $rooms[0]);
     }
 
-    /** Має бути: кількість запитів не залежить від кількості кімнат. */
-    #[Group('legacy-defect')]
-    public function testDefectLobbyHasNPlusOneQueries(): void
+    public function testLobbyQueriesDoNotDependOnRoomCount(): void
     {
         $few = $this->lobbyQueries(2);
-        $many = $this->lobbyQueries(10);
 
-        self::assertGreaterThanOrEqual(8, $many - $few, "2 кімнати: $few, 10 кімнат: $many");
+        self::assertSame($few, $this->lobbyQueries(10));
+        self::assertLessThanOrEqual(4, $few);
     }
 
     private function lobbyQueries(int $rooms): int

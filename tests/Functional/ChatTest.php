@@ -3,6 +3,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\GameRoom;
+use App\Enum\RoomStatus;
 use App\Tests\AppTestCase;
 
 class ChatTest extends AppTestCase
@@ -50,10 +51,43 @@ class ChatTest extends AppTestCase
         self::assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM message'));
     }
 
+    public function testTooLongMessageIsRejected(): void
+    {
+        $owner = $this->user('owner');
+        $room = $this->room($owner);
+        $this->client->loginUser($owner);
+
+        $this->post($this->url($room, 'chat'), ['text' => str_repeat('ї', 1001)], 'chat', ajax: true);
+        self::assertResponseStatusCodeSame(400);
+        $this->post($this->url($room, 'chat'), ['text' => str_repeat('ї', 1000)], 'chat', ajax: true);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testChatQueriesDoNotDependOnParticipantCount(): void
+    {
+        $queries = [];
+        foreach ([1, 6] as $count) {
+            $owner = $this->user("owner$count");
+            $players = array_map(fn (int $i) => $this->user("p$count-$i"), range(1, $count));
+            $room = $this->room($owner, 10, $players);
+            foreach ($players as $player) {
+                $this->message($room, $player, 'привіт');
+            }
+            $this->em()->clear();
+            $this->client->loginUser($owner);
+            static::getContainer()->get('doctrine.debug_data_holder')->reset();
+            $this->client->request('GET', $this->url($room, 'messages'));
+            self::assertCount($count, $this->json()['messages']);
+            $queries[] = count(static::getContainer()->get('doctrine.debug_data_holder')->getData()['default']);
+        }
+
+        self::assertSame($queries[0], $queries[1]);
+    }
+
     public function testClosedRoomHidesChat(): void
     {
         $owner = $this->user('owner');
-        $room = $this->room($owner, status: GameRoom::STATUS_CLOSED);
+        $room = $this->room($owner, status: RoomStatus::Closed);
         $this->message($room, $owner, 'секрет');
         $this->client->loginUser($owner);
 

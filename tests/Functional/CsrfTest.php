@@ -2,7 +2,7 @@
 
 namespace App\Tests\Functional;
 
-use App\Entity\Review;
+use App\Enum\ReviewStatus;
 use App\Tests\AppTestCase;
 
 class CsrfTest extends AppTestCase
@@ -15,7 +15,7 @@ class CsrfTest extends AppTestCase
         $game = $this->game();
         $foreignRoom = $this->room($player, game: $game);
         $ownRoom = $this->room($admin, others: [$player], game: $game);
-        $review = $this->review($player, $this->user('target'), 1, Review::STATUS_PENDING);
+        $review = $this->review($player, $this->user('target'), 1, ReviewStatus::Pending);
         $this->client->loginUser($admin);
 
         $requests = [
@@ -36,7 +36,8 @@ class CsrfTest extends AppTestCase
         foreach ($requests as $url => $data) {
             foreach ([[], ['_token' => 'wrong']] as $token) {
                 $this->client->request('POST', $url, $data + $token);
-                self::assertSame(403, $this->client->getResponse()->getStatusCode(), $url);
+                // 422 або повернення з повідомленням: форма Symfony; 403: дії без полів
+                self::assertContains($this->client->getResponse()->getStatusCode(), str_ends_with($url, '/review') ? [302] : [403, 422], $url);
             }
         }
         self::assertSame($before, $this->snapshot());

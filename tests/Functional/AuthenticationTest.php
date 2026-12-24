@@ -4,7 +4,6 @@ namespace App\Tests\Functional;
 
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 
 class AuthenticationTest extends AppTestCase
 {
@@ -23,23 +22,26 @@ class AuthenticationTest extends AppTestCase
     }
 
     #[DataProvider('invalidRegistrations')]
-    public function testInvalidRegistrationIsRejected(string $email, string $username, string $password): void
+    public function testInvalidRegistrationIsRejected(string $email, string $username, string $password, string $message): void
     {
         $this->user('taken');
 
         $this->register($email, $username, $password);
 
-        self::assertResponseRedirects('/register');
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString($message, $this->client->getResponse()->getContent());
         self::assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM users'));
     }
 
     public static function invalidRegistrations(): iterable
     {
-        yield 'empty email' => ['', 'player', 'secret1'];
-        yield 'empty username' => ['p@example.test', '  ', 'secret1'];
-        yield 'short password' => ['p@example.test', 'player', '12345'];
-        yield 'email taken' => ['taken@example.test', 'player', 'secret1'];
-        yield 'username taken' => ['p@example.test', 'taken', 'secret1'];
+        yield 'empty email' => ['', 'player', 'secret1', 'Вкажіть email'];
+        yield 'invalid email' => ['not-an-email', 'player', 'secret1', 'Некоректний email'];
+        yield 'empty username' => ['p@example.test', '  ', 'secret1', 'Вкажіть ім'];
+        yield 'long username' => ['p@example.test', str_repeat('u', 51), 'secret1', 'не може бути довшим за 50'];
+        yield 'short password' => ['p@example.test', 'player', '12345', 'щонайменше 6 символів'];
+        yield 'email taken' => ['taken@example.test', 'player', 'secret1', 'вже зареєстрований'];
+        yield 'username taken' => ['p@example.test', 'taken', 'secret1', 'вже зайнятий'];
     }
 
     public function testWrongPasswordIsRejected(): void
@@ -74,24 +76,6 @@ class AuthenticationTest extends AppTestCase
         $this->client->request('GET', '/rooms');
 
         self::assertResponseRedirects('http://localhost/login');
-    }
-
-    /** Має бути: помилка валідації, запис не створюється. */
-    #[Group('legacy-defect')]
-    public function testDefectInvalidEmailIsAccepted(): void
-    {
-        $this->register('not-an-email', 'newbie', 'secret1');
-
-        self::assertSame('not-an-email', $this->scalar('SELECT email FROM users'));
-    }
-
-    /** Має бути: помилка валідації замість 500. */
-    #[Group('legacy-defect')]
-    public function testDefectTooLongUsernameCausesServerError(): void
-    {
-        $this->register('new@example.test', str_repeat('u', 51), 'secret1');
-
-        self::assertResponseStatusCodeSame(500);
     }
 
     private function register(string $email, string $username, string $password): void

@@ -3,8 +3,8 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Game;
-use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
 use App\Tests\AppTestCase;
 
 class AdminTest extends AppTestCase
@@ -23,6 +23,18 @@ class AdminTest extends AppTestCase
         $game = $this->em()->find(Game::class, $id);
         self::assertSame('Renamed', $game->getTitle());
         self::assertSame(['RPG'], $game->getGenres()->map(fn ($g) => $g->getTitle())->getValues());
+    }
+
+    public function testGameNeedsTitle(): void
+    {
+        $id = $this->game('CS2')->getId();
+        $this->client->loginUser($this->admin());
+
+        foreach (['/admin/games/new', "/admin/games/$id/edit"] as $url) {
+            $this->post($url, ['title' => ' '], 'admin_game');
+            self::assertResponseStatusCodeSame(422);
+        }
+        self::assertSame(['CS2'], $this->em()->getConnection()->fetchFirstColumn('SELECT title FROM game'));
     }
 
     public function testAdminDeletesUnusedGameWithToken(): void
@@ -57,8 +69,8 @@ class AdminTest extends AppTestCase
         $this->message($foreignRoom, $guest, 'чуже');
         $ownRoom = $this->room($owner, others: [$guest]);
         $this->message($ownRoom, $guest, 'у кімнаті власника');
-        $this->review($owner, $guest, 1, Review::STATUS_APPROVED);
-        $other = $this->review($this->user('other'), $guest, 4, Review::STATUS_APPROVED);
+        $this->review($owner, $guest, 1, ReviewStatus::Approved);
+        $other = $this->review($this->user('other'), $guest, 4, ReviewStatus::Approved);
         $other->setModeratedBy($owner);
         $this->em()->flush();
         $this->em()->getConnection()->executeStatement('UPDATE users SET rating = 2.5 WHERE id = ?', [$guest->getId()]);
@@ -101,8 +113,7 @@ class AdminTest extends AppTestCase
 
         $this->post("/admin/user/$id/edit", ['username' => 'taken'], 'admin_user');
 
-        self::assertResponseRedirects("/admin/user/$id/edit");
-        $this->client->followRedirect();
+        self::assertResponseStatusCodeSame(422);
         self::assertStringContainsString('вже зайнятий', $this->client->getResponse()->getContent());
         self::assertSame('player', $this->scalar('SELECT username FROM users WHERE id = ?', [$id]));
     }
@@ -112,7 +123,11 @@ class AdminTest extends AppTestCase
         $id = $this->user('player')->getId();
         $this->client->loginUser($this->admin());
 
-        $this->post("/admin/user/$id/edit", ['username' => 'renamed', 'roles' => ['ROLE_MODERATOR', 'ROLE_ANYTHING'], 'blocked' => 'on'], 'admin_user');
+        $this->post("/admin/user/$id/edit", ['username' => 'renamed', 'roles' => ['ROLE_MODERATOR', 'ROLE_ANYTHING']], 'admin_user');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('player', $this->scalar('SELECT username FROM users WHERE id = ?', [$id]));
+
+        $this->post("/admin/user/$id/edit", ['username' => 'renamed', 'roles' => ['ROLE_MODERATOR'], 'blocked' => 'on'], 'admin_user');
 
         self::assertResponseRedirects('/admin/users');
         $user = $this->em()->find(User::class, $id);

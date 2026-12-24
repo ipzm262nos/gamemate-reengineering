@@ -4,6 +4,7 @@ namespace App\Tests\Functional;
 
 use App\Entity\Review;
 use App\Entity\User;
+use App\Enum\ReviewStatus;
 use App\Tests\AppTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -97,7 +98,7 @@ class ReviewTest extends AppTestCase
     public function testRejectedReviewCanBeRewritten(): void
     {
         [$author, $target] = $this->teammates();
-        $this->review($author, $target, 1, Review::STATUS_REJECTED)->setModeratedBy($target);
+        $this->review($author, $target, 1, ReviewStatus::Rejected)->setModeratedBy($target);
         $this->em()->flush();
 
         $this->client->loginUser($author);
@@ -111,9 +112,9 @@ class ReviewTest extends AppTestCase
     {
         $target = $this->user('target');
         $moderator = $this->moderator();
-        $this->review($this->user('a'), $target, 5, Review::STATUS_APPROVED);
-        $this->review($this->user('b'), $target, 4, Review::STATUS_APPROVED);
-        $this->review($this->user('c'), $target, 1, Review::STATUS_REJECTED);
+        $this->review($this->user('a'), $target, 5, ReviewStatus::Approved);
+        $this->review($this->user('b'), $target, 4, ReviewStatus::Approved);
+        $this->review($this->user('c'), $target, 1, ReviewStatus::Rejected);
         $pending = $this->review($this->user('d'), $target, 2);
 
         $this->client->loginUser($moderator);
