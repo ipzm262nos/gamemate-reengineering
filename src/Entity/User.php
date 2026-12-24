@@ -70,4 +70,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setPassword(string $p): self { $this->password = $p; return $this; }
     public function getProfile(): ?Profile { return $this->profile; }
     public function setProfile(?Profile $p): self { $this->profile = $p; return $this; }
+
+    public function getDisplayName(): string
+    {
+        return $this->profile?->getNickname() ?? $this->username;
+    }
 }

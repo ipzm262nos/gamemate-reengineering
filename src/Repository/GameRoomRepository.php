@@ -17,7 +17,7 @@ class GameRoomRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('r')
             ->where('r.status = :status')
-            ->setParameter('status', 'open')
+            ->setParameter('status', GameRoom::STATUS_OPEN)
             ->getQuery()
             ->getResult();
     }
