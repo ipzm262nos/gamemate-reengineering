@@ -44,3 +44,13 @@ security:
         - { path: ^/moderation, roles: ROLE_MODERATOR }
         - { path: ^/admin, roles: ROLE_ADMIN }
         - { path: ^/, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Мінімальна вартість хешування, щоб тести були швидкими
+            App\Entity\User:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10
