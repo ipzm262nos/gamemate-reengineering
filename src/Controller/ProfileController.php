@@ -8,6 +8,7 @@ use App\Entity\Review;
 use App\Repository\GameRepository;
 use App\Repository\ReviewRepository;
 use App\Repository\UserRepository;
+use App\Service\ReviewPolicy;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,6 +17,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ProfileController extends AbstractController
 {
+    use CsrfGuardTrait;
+
     #[Route('/profile/{id}', name: 'user_profile_view', defaults: ['id' => null])]
     public function profile(
         ?int $id,
@@ -23,7 +26,8 @@ class ProfileController extends AbstractController
         EntityManagerInterface $em,
         GameRepository $gameRepo,
         UserRepository $userRepo,
-        ReviewRepository $reviewRepo
+        ReviewRepository $reviewRepo,
+        ReviewPolicy $reviewPolicy
     ): Response {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
 
@@ -53,6 +57,7 @@ class ProfileController extends AbstractController
         );
 
         if ($isOwner && $request->isMethod('POST') && $request->request->has('nickname')) {
+            $this->requireCsrfToken($request, 'profile');
             if (!$profile) {
                 $profile = (new Profile())->setUser($user);
                 $em->persist($profile);
@@ -83,6 +88,7 @@ class ProfileController extends AbstractController
             'allGames' => $allGames,
             'reviews' => $reviews,
             'isOwner' => $isOwner,
+            'reviewRefusal' => $isOwner ? null : $reviewPolicy->refusalReason($currentUser, $user),
         ]);
     }
 }

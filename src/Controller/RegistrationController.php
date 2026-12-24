@@ -13,6 +13,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class RegistrationController extends AbstractController
 {
+    use CsrfGuardTrait;
+
     #[Route('/register', name: 'app_register', methods: ['GET', 'POST'])]
     public function register(
         Request $request,
@@ -23,6 +25,8 @@ class RegistrationController extends AbstractController
         if ($request->isMethod('GET')) {
             return $this->render('security/register.html.twig');
         }
+
+        $this->requireCsrfToken($request, 'register');
 
         $email = trim((string) $request->request->get('email'));
         $username = trim((string) $request->request->get('username'));

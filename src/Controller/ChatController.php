@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\GameRoom;
 use App\Entity\Message;
+use App\Security\Voter\RoomVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -13,15 +14,19 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ChatController extends AbstractController
 {
+    use CsrfGuardTrait;
+
     #[Route('/rooms/{id}/chat', name: 'room_chat', methods: ['GET', 'POST'])]
     public function chat(GameRoom $room, Request $request, EntityManagerInterface $em): Response
     {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
+        $this->denyAccessUnlessGranted(RoomVoter::CHAT, $room);
         if ($room->getStatus() === GameRoom::STATUS_CLOSED) {
             return $this->redirectToRoute('room_list');
         }
 
         if ($request->isMethod('POST')) {
+            $this->requireCsrfToken($request, 'chat');
             $text = trim($request->request->get('text', ''));
             if ($text === '') {
                 return $request->isXmlHttpRequest()
@@ -47,6 +52,8 @@ class ChatController extends AbstractController
     #[Route('/rooms/{id}/messages', name: 'room_messages', methods: ['GET'])]
     public function messages(GameRoom $room): JsonResponse
     {
+        $this->denyAccessUnlessGranted(RoomVoter::CHAT, $room);
+
         if ($room->getStatus() === GameRoom::STATUS_CLOSED) {
             return new JsonResponse(['status' => 'closed', 'messages' => []]);
         }

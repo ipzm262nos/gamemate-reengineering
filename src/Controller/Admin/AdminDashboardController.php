@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Controller\CsrfGuardTrait;
 use App\Entity\GameRoom;
 use App\Entity\Review;
 use App\Entity\User;
@@ -19,6 +20,9 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/admin')]
 class AdminDashboardController extends AbstractController
 {
+    use CsrfGuardTrait;
+
+    private const ASSIGNABLE_ROLES = ['ROLE_MODERATOR', 'ROLE_ADMIN'];
 
     #[Route('/dashboard', name: 'admin_dashboard')]
     public function index(
@@ -57,13 +61,15 @@ class AdminDashboardController extends AbstractController
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($request->isMethod('POST')) {
+            $this->requireCsrfToken($request, 'admin_user');
+
             $namesake = $userRepo->findOneBy(['username' => $request->request->get('username', '')]);
             if ($namesake && $namesake !== $user) {
                 $this->addFlash('error', 'Цей нікнейм вже зайнятий.');
                 return $this->redirectToRoute('admin_user_edit', ['id' => $user->getId()]);
             }
 
-            $roles = $request->request->all('roles');
+            $roles = array_values(array_intersect(self::ASSIGNABLE_ROLES, $request->request->all('roles')));
 
             if (!in_array('ROLE_USER', $roles)) {
                 $roles[] = 'ROLE_USER';

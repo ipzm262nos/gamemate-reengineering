@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Controller\CsrfGuardTrait;
 use App\Entity\Game;
 use App\Entity\GameRoom;
 use App\Repository\GameRepository;
@@ -16,6 +17,8 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/admin/games')]
 class GameAdminController extends AbstractController
 {
+    use CsrfGuardTrait;
+
     #[Route('', name: 'admin_game_index')]
     public function index(GameRepository $repo): Response
     {
@@ -31,6 +34,7 @@ class GameAdminController extends AbstractController
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($request->isMethod('POST')) {
+            $this->requireCsrfToken($request, 'admin_game');
             $game = (new Game())->setTitle($request->request->get('title'));
 
             // Обробка ManyToMany жанрів
@@ -58,6 +62,7 @@ class GameAdminController extends AbstractController
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
         if ($request->isMethod('POST')) {
+            $this->requireCsrfToken($request, 'admin_game');
             $game->setTitle($request->request->get('title'));
 
             foreach ($game->getGenres() as $genre) {

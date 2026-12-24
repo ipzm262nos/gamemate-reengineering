@@ -9,6 +9,8 @@ use App\Entity\Review;
 use App\Entity\User;
 use App\Repository\GameRepository;
 use App\Repository\GameRoomRepository;
+use App\Repository\ReviewRepository;
+use App\Service\ReviewPolicy;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,6 +20,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class GameRoomController extends AbstractController
 {
+    use CsrfGuardTrait;
+
     #[Route('/rooms', name: 'room_list')]
     public function list(GameRoomRepository $repo): Response
     {
@@ -27,13 +31,20 @@ class GameRoomController extends AbstractController
     }
 
     #[Route('/user/{id}/review', name: 'user_review_add', methods: ['POST'])]
-    public function addReview(User $user, Request $request, EntityManagerInterface $em): Response
+    public function addReview(
+        User $user,
+        Request $request,
+        EntityManagerInterface $em,
+        ReviewPolicy $policy,
+        ReviewRepository $reviews
+    ): Response
     {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
+        $this->requireCsrfToken($request, 'review');
         $author = $this->getUser();
 
-        if ($author === $user) {
-            $this->addFlash('error', 'Ви не можете оцінювати самого себе.');
+        if ($reason = $policy->refusalReason($author, $user)) {
+            $this->addFlash('error', $reason);
             return $this->redirectToRoute('user_profile_view', ['id' => $user->getId()]);
         }
 
@@ -49,12 +60,15 @@ class GameRoomController extends AbstractController
             return $this->redirectToRoute('user_profile_view', ['id' => $user->getId()]);
         }
 
-        $review = (new Review())
+        // Після відмови модератора той самий запис відгуку використовується повторно
+        $review = ($reviews->findOneBy(['author' => $author, 'target' => $user]) ?? new Review())
             ->setAuthor($author)
             ->setTarget($user)
             ->setScore($score)
             ->setText($text)
-            ->setStatus(Review::STATUS_PENDING);
+            ->setStatus(Review::STATUS_PENDING)
+            ->setModeratedBy(null)
+            ->setModeratedAt(null);
 
         $em->persist($review);
         $em->flush();
@@ -69,6 +83,7 @@ class GameRoomController extends AbstractController
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
 
         if ($request->isMethod('POST')) {
+            $this->requireCsrfToken($request, 'room');
             $max = (int) $request->request->get('maxPlayers');
             if ($max < 2 || $max > 10) {
                 $this->addFlash('error', 'Ліміт: 2-10 гравців');
@@ -99,11 +114,17 @@ class GameRoomController extends AbstractController
         return $this->render('room/create.html.twig', ['games' => $games->findAll()]);
     }
 
-    #[Route('/rooms/{id}/join', name: 'room_join')]
-    public function join(GameRoom $room, EntityManagerInterface $em): Response
+    #[Route('/rooms/{id}/join', name: 'room_join', methods: ['POST'])]
+    public function join(GameRoom $room, Request $request, EntityManagerInterface $em): Response
     {
         $this->denyAccessUnlessGranted('ROLE_PLAYER');
+        $this->requireCsrfToken($request, 'room');
         $user = $this->getUser();
+
+        if ($room->getStatus() !== GameRoom::STATUS_OPEN) {
+            $this->addFlash('error', 'Цю кімнату вже закрито.');
+            return $this->redirectToRoute('room_list');
+        }
 
         if ($room->getParticipants()->contains($user)) {
             return $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
@@ -125,9 +146,11 @@ class GameRoomController extends AbstractController
         return $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
     }
 
-    #[Route('/rooms/{id}/leave', name: 'room_leave')]
-    public function leave(GameRoom $room, EntityManagerInterface $em): Response
+    #[Route('/rooms/{id}/leave', name: 'room_leave', methods: ['POST'])]
+    public function leave(GameRoom $room, Request $request, EntityManagerInterface $em): Response
     {
+        $this->denyAccessUnlessGranted('ROLE_PLAYER');
+        $this->requireCsrfToken($request, 'room');
         $user = $this->getUser();
 
         if (!$room->getParticipants()->contains($user)) {
