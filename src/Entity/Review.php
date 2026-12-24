@@ -7,6 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ReviewRepository::class)]
 #[ORM\Index(name: 'idx_review_target_status', columns: ['target_id', 'status'])]
+#[ORM\UniqueConstraint(name: 'uniq_review_author_target', columns: ['author_id', 'target_id'])]
 #[ORM\Index(name: 'idx_review_status', columns: ['status'])]
 class Review
 {

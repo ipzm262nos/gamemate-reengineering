@@ -4,12 +4,13 @@ namespace App\Entity;
 
 use App\Repository\UserRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'users')]
-class User implements UserInterface, PasswordAuthenticatedUserInterface
+class User implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface
 {
     #[ORM\Id] #[ORM\GeneratedValue] #[ORM\Column]
     private ?int $id = null;
@@ -58,6 +59,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->rating = $rating !== null ? (float)$rating : 5.0;
         return $this;
+    }
+
+    /** Викликається на кожному запиті: false завершує сесію, тож блокування діє одразу. */
+    public function isEqualTo(UserInterface $user): bool
+    {
+        return $user instanceof self
+            && !$user->isBlocked()
+            && $user->getUserIdentifier() === $this->getUserIdentifier()
+            && $user->getPassword() === $this->getPassword()
+            && $user->getRoles() === $this->getRoles();
     }
 
     public function eraseCredentials(): void {}
