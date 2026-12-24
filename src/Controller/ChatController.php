@@ -57,7 +57,7 @@ class ChatController extends AbstractController
     }
 
     #[Route('/rooms/{id}/messages', name: 'room_messages', methods: ['GET'])]
-    public function messages(GameRoom $room, MessageRepository $messages, UserRepository $users): JsonResponse
+    public function messages(GameRoom $room, Request $request, MessageRepository $messages, UserRepository $users): JsonResponse
     {
         if (!$room->isOpen()) {
             return new JsonResponse(['status' => $room->getStatus(), 'messages' => []]);
@@ -68,11 +68,12 @@ class ChatController extends AbstractController
 
         return new JsonResponse([
             'messages' => array_map(static fn (Message $m): array => [
+                'id' => $m->getId(),
                 'authorId' => $m->getAuthor()->getId(),
                 'author' => $m->getAuthor()->getDisplayName(),
                 'text' => $m->getText(),
                 'createdAt' => $m->getCreatedAt()->setTimezone($timezone)->format('H:i'),
-            ], $messages->findByRoom($room)),
+            ], $messages->findByRoom($room, $request->query->getInt('after'))),
             'participantsCount' => count($participants),
             'participants' => array_map(static fn (User $u): array => [
                 'id' => $u->getId(),

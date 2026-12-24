@@ -6,11 +6,15 @@ use App\Entity\Game;
 use App\Entity\GameRoom;
 use App\Entity\User;
 use App\Exception\DomainRuleException;
+use App\Form\Data\LobbyFilterData;
 use App\Form\Data\RoomData;
+use App\Form\LobbyFilterType;
 use App\Form\RoomType;
+use App\Repository\GameRepository;
 use App\Repository\GameRoomRepository;
 use App\Service\RoomService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,25 +28,32 @@ class GameRoomController extends AbstractController
     use CsrfGuardTrait;
 
     #[Route('/rooms', name: 'room_list')]
-    public function list(GameRoomRepository $rooms): Response
+    public function list(Request $request, GameRoomRepository $rooms, #[CurrentUser] User $user): Response
     {
-        return $this->render('room/list.html.twig', ['rooms' => $rooms->findForLobby()]);
+        $filter = $this->filterForm($request);
+
+        return $this->render('room/list.html.twig', [
+            'rooms' => $rooms->findForLobby($user, $filter->getData()),
+            'filter' => $filter,
+        ]);
     }
 
     #[Route('/api/rooms/data', name: 'api_rooms_data', methods: ['GET'])]
-    public function roomsData(GameRoomRepository $rooms): JsonResponse
+    public function roomsData(Request $request, GameRoomRepository $rooms, #[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse($rooms->findForLobby());
+        return new JsonResponse($rooms->findForLobby($user, $this->filterForm($request)->getData()));
     }
 
     #[Route('/rooms/create', name: 'room_create', methods: ['GET', 'POST'])]
-    public function create(Request $request, RoomService $rooms, #[CurrentUser] User $user): Response
+    public function create(Request $request, RoomService $rooms, GameRepository $games, #[CurrentUser] User $user): Response
     {
         $data = new RoomData();
+        // Посилання з каталогу одразу обирає гру
+        $data->game = $games->find($request->query->getInt('game'));
         $form = $this->createForm(RoomType::class, $data)->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid() && $data->game instanceof Game) {
-            $room = $rooms->create($user, $data->game, (int) $data->maxPlayers);
+            $room = $rooms->create($user, $data->game, (int) $data->maxPlayers, $data->skillLevel, $data->description);
 
             return $this->redirectToRoute('room_chat', ['id' => $room->getId()]);
         }
@@ -73,5 +84,11 @@ class GameRoomController extends AbstractController
         $rooms->leave($room, $user);
 
         return $this->redirectToRoute('room_list');
+    }
+
+    /** @return FormInterface<LobbyFilterData> */
+    private function filterForm(Request $request): FormInterface
+    {
+        return $this->createForm(LobbyFilterType::class, new LobbyFilterData())->handleRequest($request);
     }
 }
