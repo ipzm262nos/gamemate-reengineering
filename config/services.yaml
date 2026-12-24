@@ -23,3 +23,17 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+
+        # Тести не повинні чіпати робочий маркер var/.rooms_cleared
+        App\EventSubscriber\ClearRoomsOnStartSubscriber:
+            arguments:
+                $projectDir: '%kernel.project_dir%/var/test'
+        App\Command\ClearRoomsCommand:
+            arguments:
+                $projectDir: '%kernel.project_dir%/var/test'
